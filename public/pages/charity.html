@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Charity Dashboard - Charity Platform</title>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="dashboard">
+            <div class="header">
+                <h1>Charity Dashboard</h1>
+                <div class="user-info">
+                    <span id="userName">Loading...</span>
+                    <button onclick="logout()" class="btn btn-secondary">Logout</button>
+                </div>
+            </div>
+            
+            <div id="alert" class="alert hidden"></div>
+            
+            <div class="dashboard-content">
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="showTab('profile')">My Profile</button>
+                    <button class="tab-btn" onclick="showTab('donations')">Received Donations</button>
+                    <button class="tab-btn" onclick="showTab('impact')">Impact Report</button>
+                </div>
+
+                <!-- Profile Tab -->
+                <div id="profileTab" class="tab-content">
+                    <h2>Organization Profile</h2>
+                    
+                    <div id="profileStatus" class="profile-status"></div>
+                    
+                    <form id="profileForm">
+                        <div class="form-group">
+                            <label for="orgName">Organization Name:</label>
+                            <input type="text" id="orgName" name="orgName" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="category">Category:</label>
+                            <select id="category" name="category">
+                                <option value="other">Other</option>
+                                <option value="education">Education</option>
+                                <option value="health">Health & Medical</option>
+                                <option value="environment">Environment</option>
+                                <option value="animals">Animal Welfare</option>
+                                <option value="poverty">Poverty & Hunger</option>
+                                <option value="disaster-relief">Disaster Relief</option>
+                                <option value="human-rights">Human Rights</option>
+                                <option value="arts-culture">Arts & Culture</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="mission">Mission Statement:</label>
+                            <textarea id="mission" name="mission" rows="4"></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="location">Location:</label>
+                            <input type="text" id="location" name="location">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="goalAmount">Fundraising Goal ($):</label>
+                            <input type="number" id="goalAmount" name="goalAmount" min="0" step="0.01">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="projects">Current Projects:</label>
+                            <textarea id="projects" name="projects" rows="4" placeholder="Describe your current projects and initiatives..."></textarea>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary">Update Profile</button>
+                    </form>
+                </div>
+
+                <!-- Donations Tab -->
+                <div id="donationsTab" class="tab-content hidden">
+                    <h2>Received Donations</h2>
+                    <div id="donationsStats" class="stats-grid"></div>
+                    <div id="donationsLoading" class="loading">Loading donations...</div>
+                    <div id="donationsList" class="items-grid"></div>
+                </div>
+
+                <!-- Impact Report Tab -->
+                <div id="impactTab" class="tab-content hidden">
+                    <h2>Impact Report</h2>
+                    <p>Share your impact with donors to build trust and encourage more donations.</p>
+                    
+                    <form id="impactForm">
+                        <div class="form-group">
+                            <label for="impactReport">Impact Report:</label>
+                            <textarea id="impactReport" name="impactReport" rows="8" 
+                                placeholder="Share how donations have made a difference. Include specific examples, numbers, stories, and achievements..."></textarea>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary">Update Impact Report</button>
+                    </form>
+                    
+                    <div id="impactPreview" class="impact-preview hidden">
+                        <h3>Current Impact Report:</h3>
+                        <div id="impactContent"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/charity.js"></script>
+    <script>
+        // Check authentication on page load
+        checkAuth('charity').then(() => {
+            loadUserInfo();
+            loadProfile();
+        });
+    </script>
+</body>
+</html>
