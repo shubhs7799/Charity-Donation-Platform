@@ -154,8 +154,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     amount: amount
                 });
                 
-                console.log('Order created:', orderResponse.data);
-                
                 // Step 2: Open Razorpay checkout
                 await openRazorpayCheckout(orderResponse.data, amount);
                 

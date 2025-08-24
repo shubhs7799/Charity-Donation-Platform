@@ -13,6 +13,7 @@
                 <h1>Admin Dashboard</h1>
                 <div class="user-info">
                     <span id="userName">Loading...</span>
+                    <a href="/pages/profile-standalone.html" class="btn btn-outline">Profile Settings</a>
                     <button onclick="logout()" class="btn btn-secondary">Logout</button>
                 </div>
             </div>
@@ -47,9 +48,33 @@
     <script src="../js/admin.js"></script>
     <script>
         // Check authentication on page load
-        checkAuth('admin').then(() => {
-            loadUserInfo();
-            loadCharities();
+        document.addEventListener('DOMContentLoaded', async function() {
+            const token = localStorage.getItem('authToken');
+            if (!token) {
+                window.location.href = '/pages/login.html';
+                return;
+            }
+            
+            try {
+                const response = await axios.get('/auth/me');
+                const user = response.data.user;
+                
+                if (user.role !== 'admin') {
+                    if (user.role === 'user') {
+                        window.location.href = '/pages/donor.html';
+                    } else if (user.role === 'charity') {
+                        window.location.href = '/pages/charity.html';
+                    }
+                    return;
+                }
+                
+                loadUserInfo();
+                loadCharities();
+                
+            } catch (error) {
+                localStorage.removeItem('authToken');
+                window.location.href = '/pages/login.html';
+            }
         });
     </script>
 </body>

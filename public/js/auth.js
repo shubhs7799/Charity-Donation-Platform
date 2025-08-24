@@ -134,7 +134,6 @@ async function getCurrentUser() {
         const response = await axios.get('/auth/me');
         return response.data.user;
     } catch (error) {
-        console.error('Failed to get current user:', error);
         return null;
     }
 }
@@ -193,7 +192,7 @@ async function loadUserInfo() {
             }
         }
     } catch (error) {
-        console.error('Failed to load user info:', error);
+        // Silent error handling
     }
 }
 
@@ -283,6 +282,8 @@ document.addEventListener('DOMContentLoaded', function() {
             userData.email = formData.get('email');
             userData.password = formData.get('password');
             userData.role = formData.get('role');
+            userData.phone = formData.get('phone');
+            userData.address = formData.get('address');
             
             // Get charity fields if role is charity
             if (userData.role === 'charity') {

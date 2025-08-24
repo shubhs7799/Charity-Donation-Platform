@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Settings - Charity Platform</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .settings-container {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        
+        .settings-tabs {
+            display: flex;
+            border-bottom: 2px solid #e9ecef;
+            margin-bottom: 30px;
+        }
+        
+        .tab-button {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            color: #6c757d;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-button.active {
+            color: #007bff;
+            border-bottom-color: #007bff;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .form-section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+        }
+        
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .user-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .user-info h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        
+        .user-info p {
+            margin: 5px 0;
+            color: #666;
+        }
+        
+        .alert {
+            padding: 12px 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .alert.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .alert.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <a href="/">💝 Charity Platform</a>
+            </div>
+            <div class="nav-menu" id="navMenu">
+                <!-- Navigation will be populated based on user role -->
+                <a href="#" onclick="logout()" class="nav-link">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="settings-container">
+        <h1>Profile Settings</h1>
+        
+        <div class="user-info" id="userInfo">
+            <!-- User info will be loaded here -->
+        </div>
+
+        <div class="settings-tabs">
+            <button class="tab-button active" onclick="showTab('personal')">Personal Information</button>
+            <button class="tab-button" onclick="showTab('security')">Security</button>
+        </div>
+
+        <div id="personalTab" class="tab-content active">
+            <div class="form-section">
+                <h2>Personal Information</h2>
+                <div class="alert" id="profileAlert"></div>
+                
+                <form id="profileForm">
+                    <div class="form-group">
+                        <label for="name">Full Name *</label>
+                        <input type="text" id="name" name="name" autocomplete="name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="email">Email Address</label>
+                        <input type="email" id="email" name="email" autocomplete="email" disabled>
+                        <small style="color: #666;">Email cannot be changed</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="phone">Phone Number</label>
+                        <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+1 (555) 123-4567">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="address">Address</label>
+                        <textarea id="address" name="address" autocomplete="street-address" placeholder="Enter your full address"></textarea>
+                    </div>
+                    
+                    <div class="btn-group">
+                        <button type="submit" class="btn btn-primary">Update Profile</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadUserData()">Reset</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="securityTab" class="tab-content">
+            <div class="form-section">
+                <h2>Change Password</h2>
+                <div class="alert" id="passwordAlert"></div>
+                
+                <form id="passwordForm">
+                    <div class="form-group">
+                        <label for="currentPassword">Current Password *</label>
+                        <input type="password" id="currentPassword" name="currentPassword" autocomplete="current-password" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="newPassword">New Password *</label>
+                        <input type="password" id="newPassword" name="newPassword" autocomplete="new-password" required minlength="8">
+                        <small style="color: #666;">Password must be at least 8 characters long</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="confirmPassword">Confirm New Password *</label>
+                        <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" required>
+                    </div>
+                    
+                    <div class="btn-group">
+                        <button type="submit" class="btn btn-primary">Change Password</button>
+                        <button type="button" class="btn btn-secondary" onclick="clearPasswordForm()">Clear</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/auth.js"></script>
+    <script>
+        // Tab switching functionality
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Remove active class from all buttons
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabName + 'Tab').classList.add('active');
+            
+            // Add active class to clicked button
+            event.target.classList.add('active');
+        }
+
+        // Load user data
+        async function loadUserData() {
+            try {
+                const response = await axios.get('/api/auth/me');
+                const user = response.data.user;
+                
+                // Update navigation based on role
+                updateNavigation(user.role);
+                
+                // Update user info section
+                document.getElementById('userInfo').innerHTML = `
+                    <h3>${user.name}</h3>
+                    <p><strong>Email:</strong> ${user.email}</p>
+                    <p><strong>Role:</strong> ${user.role.charAt(0).toUpperCase() + user.role.slice(1)}</p>
+                    <p><strong>Member since:</strong> ${new Date(user.createdAt).toLocaleDateString()}</p>
+                `;
+                
+                // Populate form fields
+                document.getElementById('name').value = user.name || '';
+                document.getElementById('email').value = user.email || '';
+                document.getElementById('phone').value = user.phone || '';
+                document.getElementById('address').value = user.address || '';
+                
+            } catch (error) {
+                console.error('Failed to load user data:', error);
+                showAlert('profileAlert', 'Failed to load user data', 'error');
+            }
+        }
+
+        // Update navigation based on user role
+        function updateNavigation(role) {
+            const navMenu = document.getElementById('navMenu');
+            let dashboardLink = '';
+            
+            switch(role) {
+                case 'admin':
+                    dashboardLink = '/pages/admin.html';
+                    break;
+                case 'charity':
+                    dashboardLink = '/pages/charity.html';
+                    break;
+                case 'user':
+                    dashboardLink = '/pages/donor.html';
+                    break;
+                default:
+                    dashboardLink = '/';
+            }
+            
+            navMenu.innerHTML = `
+                <a href="${dashboardLink}" class="nav-link">Dashboard</a>
+                <a href="/pages/profile-settings.html" class="nav-link active">Profile</a>
+                <a href="#" onclick="logout()" class="nav-link">Logout</a>
+            `;
+        }
+
+        // Update profile
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const profileData = {
+                name: formData.get('name'),
+                phone: formData.get('phone'),
+                address: formData.get('address')
+            };
+            
+            try {
+                const response = await axios.put('/api/auth/profile', profileData);
+                
+                if (response.data.success) {
+                    showAlert('profileAlert', 'Profile updated successfully!', 'success');
+                    // Update user info display
+                    loadUserData();
+                } else {
+                    showAlert('profileAlert', response.data.error || 'Update failed', 'error');
+                }
+            } catch (error) {
+                console.error('Profile update failed:', error);
+                const errorMessage = error.response?.data?.error || 'Profile update failed';
+                showAlert('profileAlert', errorMessage, 'error');
+            }
+        });
+
+        // Change password
+        document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const newPassword = formData.get('newPassword');
+            const confirmPassword = formData.get('confirmPassword');
+            
+            // Validate password confirmation
+            if (newPassword !== confirmPassword) {
+                showAlert('passwordAlert', 'New passwords do not match', 'error');
+                return;
+            }
+            
+            const passwordData = {
+                currentPassword: formData.get('currentPassword'),
+                newPassword: newPassword
+            };
+            
+            try {
+                const response = await axios.put('/api/auth/change-password', passwordData);
+                
+                if (response.data.success) {
+                    showAlert('passwordAlert', 'Password changed successfully!', 'success');
+                    clearPasswordForm();
+                } else {
+                    showAlert('passwordAlert', response.data.error || 'Password change failed', 'error');
+                }
+            } catch (error) {
+                console.error('Password change failed:', error);
+                const errorMessage = error.response?.data?.error || 'Password change failed';
+                showAlert('passwordAlert', errorMessage, 'error');
+            }
+        });
+
+        // Clear password form
+        function clearPasswordForm() {
+            document.getElementById('passwordForm').reset();
+        }
+
+        // Show alert
+        function showAlert(alertId, message, type) {
+            const alert = document.getElementById(alertId);
+            alert.textContent = message;
+            alert.className = `alert ${type}`;
+            alert.style.display = 'block';
+            
+            // Hide alert after 5 seconds
+            setTimeout(() => {
+                alert.style.display = 'none';
+            }, 5000);
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                const user = await checkAuth();
+                if (!user) {
+                    return;
+                }
+                
+                await loadUserData();
+            } catch (error) {
+                window.location.href = '/pages/login.html';
+            }
+        });
+    </script>
+</body>
+</html>

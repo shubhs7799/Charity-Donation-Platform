@@ -150,22 +150,39 @@ const login = async (req, res) => {
 
 const me = async (req, res) => {
   try {
+    // Get user with full details
+    const user = await User.findByPk(req.user.id, {
+      attributes: { exclude: ['passwordHash'] },
+      include: [{
+        model: CharityProfile,
+        as: 'charityProfile',
+        required: false
+      }]
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
     const userData = {
-      id: req.user.id,
-      name: req.user.name,
-      email: req.user.email,
-      role: req.user.role
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      phone: user.phone,
+      address: user.address,
+      createdAt: user.createdAt
     };
 
     // Include charity profile if user is charity
-    if (req.user.role === 'charity' && req.user.charityProfile) {
+    if (user.role === 'charity' && user.charityProfile) {
       userData.charityProfile = {
-        id: req.user.charityProfile.id,
-        orgName: req.user.charityProfile.orgName,
-        mission: req.user.charityProfile.mission,
-        location: req.user.charityProfile.location,
-        goalAmount: req.user.charityProfile.goalAmount,
-        status: req.user.charityProfile.status
+        id: user.charityProfile.id,
+        orgName: user.charityProfile.orgName,
+        mission: user.charityProfile.mission,
+        location: user.charityProfile.location,
+        goalAmount: user.charityProfile.goalAmount,
+        status: user.charityProfile.status
       };
     }
 
@@ -176,4 +193,94 @@ const me = async (req, res) => {
   }
 };
 
-module.exports = { signup, login, me };
+// Update personal information
+const updateProfile = async (req, res) => {
+  try {
+    const { name, phone, address } = req.body;
+    const userId = req.user.id;
+
+    // Validate input
+    if (!name || name.trim().length < 2) {
+      return res.status(400).json({ error: 'Name must be at least 2 characters long' });
+    }
+
+    // Find and update user
+    const user = await User.findByPk(userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Update user information
+    await user.update({
+      name: name.trim(),
+      phone: phone ? phone.trim() : null,
+      address: address ? address.trim() : null
+    });
+
+    // Return updated user data (excluding password)
+    const userData = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      phone: user.phone,
+      address: user.address
+    };
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: userData
+    });
+
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// Change password
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const userId = req.user.id;
+
+    // Validate input
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required' });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters long' });
+    }
+
+    // Find user
+    const user = await User.findByPk(userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Verify current password
+    const isValidPassword = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isValidPassword) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+
+    // Hash new password
+    const newPasswordHash = await bcrypt.hash(newPassword, 10);
+
+    // Update password
+    await user.update({ passwordHash: newPasswordHash });
+
+    res.json({
+      success: true,
+      message: 'Password changed successfully'
+    });
+
+  } catch (error) {
+    console.error('Change password error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+module.exports = { signup, login, me, updateProfile, changePassword };

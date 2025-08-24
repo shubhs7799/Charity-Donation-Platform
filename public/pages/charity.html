@@ -13,6 +13,7 @@
                 <h1>Charity Dashboard</h1>
                 <div class="user-info">
                     <span id="userName">Loading...</span>
+                    <a href="/pages/profile-standalone.html" class="btn btn-outline">Profile Settings</a>
                     <button onclick="logout()" class="btn btn-secondary">Logout</button>
                 </div>
             </div>
@@ -114,9 +115,33 @@
     <script src="../js/charity.js"></script>
     <script>
         // Check authentication on page load
-        checkAuth('charity').then(() => {
-            loadUserInfo();
-            loadProfile();
+        document.addEventListener('DOMContentLoaded', async function() {
+            const token = localStorage.getItem('authToken');
+            if (!token) {
+                window.location.href = '/pages/login.html';
+                return;
+            }
+            
+            try {
+                const response = await axios.get('/auth/me');
+                const user = response.data.user;
+                
+                if (user.role !== 'charity') {
+                    if (user.role === 'admin') {
+                        window.location.href = '/pages/admin.html';
+                    } else if (user.role === 'user') {
+                        window.location.href = '/pages/donor.html';
+                    }
+                    return;
+                }
+                
+                loadUserInfo();
+                loadProfile();
+                
+            } catch (error) {
+                localStorage.removeItem('authToken');
+                window.location.href = '/pages/login.html';
+            }
         });
     </script>
 </body>

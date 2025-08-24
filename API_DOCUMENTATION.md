@@ -50,6 +50,29 @@ $ npm run dev
 
 *Requires Authentication Header: `Authorization: Bearer {token}`*
 
+**Update Profile**
+
+`PUT | /api/auth/profile`
+
+*Requires Authentication Header: `Authorization: Bearer {token}`*
+
+| Key     | Value                    |
+|---------|--------------------------|
+| name    | John Doe Updated         |
+| phone   | +1 (555) 123-4567       |
+| address | 123 Main St, City, State |
+
+**Change Password**
+
+`PUT | /api/auth/change-password`
+
+*Requires Authentication Header: `Authorization: Bearer {token}`*
+
+| Key             | Value         |
+|-----------------|---------------|
+| currentPassword | OldPass123    |
+| newPassword     | NewPass123    |
+
 ---
 
 ### Admin Routes
@@ -239,21 +262,47 @@ DATABASE_URL=postgres://user:pass@localhost:5432/charity_db
 JWT_SECRET=your_jwt_secret_here
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=Admin@12345
-RAZORPAY_KEY_ID=rzp_test_your_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_secret
-RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
+
+# Mock Payment Configuration (No real credentials needed)
+RAZORPAY_KEY_ID=rzp_test_mock_key_for_development
+RAZORPAY_KEY_SECRET=mock_secret_for_development_testing
+RAZORPAY_WEBHOOK_SECRET=mock_webhook_secret_for_testing
+
+# Email Configuration (Optional - uses console logs if not configured)
 SENDGRID_API_KEY=SG.your_sendgrid_api_key
 SENDER_EMAIL=noreply@charityplatform.com
 ```
 
 ## Payment Integration
 
-The platform uses **Razorpay** for payment processing:
+The platform supports both **Mock Mode** and **Live Razorpay** integration:
 
-1. Create Order: `/api/donations/create-order`
-2. Process Payment: Frontend Razorpay integration
-3. Confirm Payment: `/api/donations/confirm`
-4. Webhook: `/api/donations/webhook/razorpay`
+### Mock Mode (Default)
+When using mock credentials, the platform simulates payment processing:
+
+1. Create Order: `/api/donations/create-order` - Returns mock order ID
+2. Process Payment: Frontend simulates 2-second payment processing
+3. Confirm Payment: `/api/donations/confirm` - Always succeeds with mock data
+4. Webhook: `/api/donations/webhook/razorpay` - Accepts mock webhooks
+
+**Mock Payment Flow:**
+- No real money is processed
+- All payments appear as "successful" after 2 seconds
+- Perfect for testing and development
+- No Razorpay account required
+
+### Live Razorpay Mode
+To enable real payments, replace mock credentials with actual Razorpay API keys:
+
+```env
+RAZORPAY_KEY_ID=rzp_test_your_actual_key_id
+RAZORPAY_KEY_SECRET=your_actual_razorpay_secret
+RAZORPAY_WEBHOOK_SECRET=your_actual_webhook_secret
+```
+
+## Mock Payment Demo
+
+Visit `/pages/mock-payment-demo.html` for a comprehensive guide on testing the mock payment system.
 
 ## Email Notifications
 
