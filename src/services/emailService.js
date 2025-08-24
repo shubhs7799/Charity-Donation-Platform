@@ -70,7 +70,6 @@ class EmailService {
   // Donation confirmation email
   async sendDonationConfirmation(email, donorName, charityName, amount, donationId) {
     const subject = `Donation Confirmation - $${amount} to ${charityName}`;
-    const receiptUrl = `${process.env.BASE_URL || 'http://localhost:3000'}/receipts/${donationId}`;
     
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -85,13 +84,6 @@ class EmailService {
           <p><strong>Donation ID:</strong> ${donationId}</p>
           <p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p>
         </div>
-        
-        <p>
-          <a href="${receiptUrl}" 
-             style="background: #3498db; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; display: inline-block;">
-            Download Receipt
-          </a>
-        </p>
         
         <p>Your generosity makes a real difference. Thank you for supporting ${charityName}!</p>
         

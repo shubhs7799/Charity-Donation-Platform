@@ -66,8 +66,8 @@ function displayCharities(filteredCharities = null) {
                 <p><strong>Mission:</strong> ${charity.mission || 'Not provided'}</p>
                 <p><strong>Location:</strong> ${charity.location || 'Not specified'}</p>
                 <p><strong>Category:</strong> ${charity.category || 'Other'}</p>
-                <p><strong>Goal:</strong> $${charity.goalAmount || 'Not specified'}</p>
-                ${charity.totalRaised ? `<p><strong>Raised:</strong> $${charity.totalRaised}</p>` : ''}
+                <p><strong>Goal:</strong> ₹${charity.goalAmount || 'Not specified'}</p>
+                ${charity.totalRaised ? `<p><strong>Raised:</strong> ₹${charity.totalRaised}</p>` : ''}
                 <p><strong>Contact:</strong> ${charity.user ? charity.user.name : 'Not available'}</p>
             </div>
             
@@ -129,7 +129,7 @@ function closeDonationModal() {
     selectedCharity = null;
 }
 
-// Handle donation form submission
+// Handle donation form submission with Razorpay
 document.addEventListener('DOMContentLoaded', function() {
     const donationForm = document.getElementById('donationForm');
     if (donationForm) {
@@ -141,48 +141,136 @@ document.addEventListener('DOMContentLoaded', function() {
             const amount = parseFloat(document.getElementById('donationAmount').value);
             
             if (amount < 1) {
-                showAlert('Minimum donation amount is $1');
+                showAlert('Minimum donation amount is ₹1');
                 return;
             }
             
             try {
-                // Step 1: Create payment order
-                showAlert('Processing donation...', 'success');
+                // Step 1: Create Razorpay order
+                showAlert('Creating payment order...', 'success');
                 
                 const orderResponse = await axios.post('/donations/create-order', {
                     charityId: selectedCharity.id,
                     amount: amount
                 });
                 
-                // Step 2: Simulate payment success (in real app, this would be Stripe)
-                setTimeout(async () => {
-                    try {
-                        const confirmResponse = await axios.post('/donations/confirm', {
-                            donationId: orderResponse.data.donationId,
-                            paymentIntentId: orderResponse.data.paymentIntentId
-                        });
-                        
-                        showAlert(`Donation successful! $${amount} donated to ${selectedCharity.orgName}`, 'success');
-                        closeDonationModal();
-                        
-                        // Refresh donations if on that tab
-                        if (!document.getElementById('donationsTab').classList.contains('hidden')) {
-                            loadDonations();
-                        }
-                        
-                    } catch (confirmError) {
-                        console.error('Payment confirmation failed:', confirmError);
-                        showAlert('Payment confirmation failed');
-                    }
-                }, 2000); // Simulate processing time
+                console.log('Order created:', orderResponse.data);
+                
+                // Step 2: Open Razorpay checkout
+                await openRazorpayCheckout(orderResponse.data, amount);
                 
             } catch (error) {
                 console.error('Donation failed:', error);
-                showAlert('Donation failed. Please try again.');
+                showAlert('Failed to create payment order. Please try again.');
             }
         });
     }
 });
+
+// Open Razorpay checkout
+async function openRazorpayCheckout(orderData, amount) {
+    try {
+        // Get Razorpay configuration
+        const configResponse = await axios.get('/config/razorpay');
+        const { keyId } = configResponse.data;
+        
+        // Get current user info
+        const user = await getCurrentUser();
+        
+        const options = {
+            key: keyId,
+            amount: orderData.amount, // Amount in paise
+            currency: orderData.currency,
+            name: 'Charity Donation Platform',
+            description: `Donation to ${orderData.charity.name}`,
+            order_id: orderData.razorpayOrderId,
+            handler: async function(response) {
+                // Payment successful callback
+                console.log('Payment successful:', response);
+                await handlePaymentSuccess(orderData.donationId, response);
+            },
+            prefill: {
+                name: user.name,
+                email: user.email,
+                contact: user.phone || ''
+            },
+            notes: {
+                charity_name: orderData.charity.name,
+                donation_id: orderData.donationId
+            },
+            theme: {
+                color: '#3498db'
+            },
+            modal: {
+                ondismiss: function() {
+                    console.log('Payment cancelled by user');
+                    showAlert('Payment cancelled', 'error');
+                    closeDonationModal();
+                }
+            }
+        };
+        
+        // Check if Razorpay is loaded
+        if (typeof Razorpay === 'undefined') {
+            // Fallback for mock mode
+            console.log('Razorpay not loaded, using mock payment');
+            setTimeout(async () => {
+                const mockResponse = {
+                    razorpay_order_id: orderData.razorpayOrderId,
+                    razorpay_payment_id: 'pay_mock_' + Date.now(),
+                    razorpay_signature: 'mock_signature_' + Date.now()
+                };
+                await handlePaymentSuccess(orderData.donationId, mockResponse);
+            }, 2000);
+            return;
+        }
+        
+        const rzp = new Razorpay(options);
+        
+        rzp.on('payment.failed', function(response) {
+            console.error('Payment failed:', response.error);
+            showAlert(`Payment failed: ${response.error.description}`, 'error');
+            closeDonationModal();
+        });
+        
+        // Close donation modal and open Razorpay
+        closeDonationModal();
+        rzp.open();
+        
+    } catch (error) {
+        console.error('Razorpay checkout error:', error);
+        showAlert('Failed to open payment gateway');
+    }
+}
+
+// Handle successful payment
+async function handlePaymentSuccess(donationId, razorpayResponse) {
+    try {
+        showAlert('Verifying payment...', 'success');
+        
+        const confirmResponse = await axios.post('/donations/confirm', {
+            donationId: donationId,
+            razorpayOrderId: razorpayResponse.razorpay_order_id,
+            razorpayPaymentId: razorpayResponse.razorpay_payment_id,
+            razorpaySignature: razorpayResponse.razorpay_signature
+        });
+        
+        if (confirmResponse.data.success) {
+            showAlert(`Payment successful! ₹${confirmResponse.data.donation.amount} donated to ${confirmResponse.data.donation.charity}`, 'success');
+            
+            // Refresh donations if on that tab
+            if (!document.getElementById('donationsTab').classList.contains('hidden')) {
+                loadDonations();
+            }
+        } else {
+            showAlert('Payment verification failed', 'error');
+        }
+        
+    } catch (error) {
+        console.error('Payment confirmation failed:', error);
+        showAlert('Payment confirmation failed. Please contact support.');
+    }
+}
 
 // Load user's donations
 async function loadDonations() {
@@ -213,7 +301,7 @@ function displayDonations() {
     const html = donations.map(donation => `
         <div class="donation-card">
             <div class="card-header">
-                <h3>$${donation.amount}</h3>
+                <h3>₹${donation.amount}</h3>
                 <span class="status-badge status-${donation.paymentStatus}">${donation.paymentStatus.toUpperCase()}</span>
             </div>
             
@@ -222,17 +310,6 @@ function displayDonations() {
                 <p><strong>Date:</strong> ${new Date(donation.createdAt).toLocaleDateString()}</p>
                 <p><strong>Status:</strong> ${donation.paymentStatus}</p>
             </div>
-            
-            ${donation.paymentStatus === 'completed' ? `
-                <div class="card-actions">
-                    <a href="/receipts/${donation.id}" target="_blank" class="btn btn-secondary">
-                        📄 View Receipt
-                    </a>
-                    <a href="/receipts/${donation.id}?format=pdf" target="_blank" class="btn btn-secondary">
-                        📥 Download PDF
-                    </a>
-                </div>
-            ` : ''}
         </div>
     `).join('');
     

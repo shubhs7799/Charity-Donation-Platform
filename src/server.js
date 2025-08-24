@@ -4,7 +4,6 @@ const morgan = require('morgan');
 const path = require('path');
 const { sequelize } = require('./models');
 const { bootstrapAdmin } = require('./utils/bootstrap');
-const { getReceipt } = require('./controllers/receiptController');
 const { requireAuth } = require('./middleware/auth');
 require('dotenv').config();
 
@@ -35,13 +34,10 @@ app.use('/api/charities', require('./routes/charity.routes'));
 app.use('/api/user', require('./routes/user.routes'));
 app.use('/api/donations', require('./routes/donation.routes'));
 
-// Receipt endpoint
-app.get('/receipts/:id', requireAuth, getReceipt);
-
-// Stripe public key endpoint
-app.get('/api/config/stripe', (req, res) => {
+// Razorpay public key endpoint
+app.get('/api/config/razorpay', (req, res) => {
   res.json({
-    publicKey: process.env.STRIPE_PUBLIC_KEY || 'pk_test_mock_key'
+    keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock_key'
   });
 });
 
@@ -69,16 +65,15 @@ async function startServer() {
       console.log(`\n🔑 Admin Login Credentials:`);
       console.log(`   📧 Email: admin@example.com`);
       console.log(`   🔒 Password: Admin@12345`);
-      console.log(`\n💳 v3 Features (Mock Mode - No Stripe/SendGrid keys):`);
-      console.log(`   💰 Mock payments (will work without Stripe)`);
+      console.log(`\n💳 v4 Features (Mock Mode - No SendGrid keys):`);
+      console.log(`   💰 Razorpay payment integration`);
       console.log(`   📧 Console email logs (will work without SendGrid)`);
-      console.log(`   📄 PDF/HTML receipt generation`);
-      console.log(`   📊 Enhanced dashboards with real data`);
-      console.log(`\n🎯 How to test v3:`);
+      console.log(`   📊 Enhanced dashboards with analytics`);
+      console.log(`\n🎯 How to test v4:`);
       console.log(`   1. Login as admin and approve charities`);
       console.log(`   2. Login as donor and make test donations`);
       console.log(`   3. Check email notifications (console logs)`);
-      console.log(`   4. Download receipts from donation history`);
+      console.log(`   4. View analytics and donation history`);
     });
   } catch (error) {
     console.error('❌ Unable to connect to database:', error);

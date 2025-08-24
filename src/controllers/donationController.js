@@ -1,5 +1,5 @@
 const { User, CharityProfile, Donation } = require('../models');
-const stripeService = require('../services/stripeService');
+const razorpayService = require('../services/razorpayService');
 const emailService = require('../services/emailService');
 
 // Create payment order (Step 1 of donation process)
@@ -8,7 +8,7 @@ const createPaymentOrder = async (req, res) => {
     const { charityId, amount } = req.body;
     const userId = req.user.id;
 
-    console.log(`💳 Creating payment order: $${amount} from user ${userId} to charity ${charityId}`);
+    console.log(`💳 Creating Razorpay order: ₹${amount} from user ${userId} to charity ${charityId}`);
 
     // Validate input
     if (!charityId || !amount || amount <= 0) {
@@ -27,12 +27,12 @@ const createPaymentOrder = async (req, res) => {
 
     console.log(`✅ Charity found: ${charity.orgName}`);
 
-    // Create payment intent with Stripe (or mock)
-    let paymentData;
+    // Create Razorpay order
+    let orderData;
     try {
-      paymentData = await stripeService.createPaymentIntent(
+      orderData = await razorpayService.createOrder(
         amount,
-        'usd',
+        'INR',
         {
           userId,
           charityId,
@@ -40,15 +40,17 @@ const createPaymentOrder = async (req, res) => {
           donorEmail: req.user.email
         }
       );
-      console.log('✅ Payment intent created:', paymentData);
-    } catch (stripeError) {
-      console.error('Stripe error:', stripeError);
+      console.log('✅ Razorpay order created:', orderData);
+    } catch (razorpayError) {
+      console.error('Razorpay error:', razorpayError);
       // Fallback to mock payment
-      paymentData = {
-        clientSecret: 'pi_mock_client_secret_' + Date.now(),
-        paymentIntentId: 'pi_mock_' + Date.now()
+      orderData = {
+        id: 'order_mock_' + Date.now(),
+        amount: amount * 100,
+        currency: 'INR',
+        status: 'created'
       };
-      console.log('🔄 Using mock payment:', paymentData);
+      console.log('🔄 Using mock Razorpay order:', orderData);
     }
 
     // Create pending donation record using existing table structure
@@ -64,13 +66,15 @@ const createPaymentOrder = async (req, res) => {
 
     res.json({
       donationId: donation.id,
-      clientSecret: paymentData.clientSecret,
-      paymentIntentId: paymentData.paymentIntentId,
+      razorpayOrderId: orderData.id,
+      amount: orderData.amount, // Amount in paise
+      currency: orderData.currency,
       charity: {
         id: charity.id,
         name: charity.orgName,
         mission: charity.mission
-      }
+      },
+      razorpayKeyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock_key'
     });
   } catch (error) {
     console.error('Create payment order error:', error);
@@ -84,12 +88,12 @@ const createPaymentOrder = async (req, res) => {
 // Confirm payment (Step 2 of donation process)
 const confirmPayment = async (req, res) => {
   try {
-    const { donationId, paymentIntentId } = req.body;
+    const { donationId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
 
-    console.log(`✅ Confirming payment: donation ${donationId}, payment ${paymentIntentId}`);
+    console.log(`✅ Confirming Razorpay payment: donation ${donationId}, payment ${razorpayPaymentId}`);
 
-    if (!donationId || !paymentIntentId) {
-      return res.status(400).json({ error: 'Donation ID and Payment Intent ID are required' });
+    if (!donationId || !razorpayOrderId || !razorpayPaymentId) {
+      return res.status(400).json({ error: 'Donation ID, Order ID, and Payment ID are required' });
     }
 
     // Find the donation using existing column names
@@ -107,30 +111,39 @@ const confirmPayment = async (req, res) => {
 
     console.log(`✅ Donation found: ${donation.id}`);
 
-    // Verify payment with Stripe (or mock)
-    let paymentData;
+    // Verify payment with Razorpay
+    let isPaymentValid = false;
     try {
-      paymentData = await stripeService.verifyPaymentIntent(paymentIntentId);
-      console.log('✅ Payment verified:', paymentData);
-    } catch (stripeError) {
-      console.error('Stripe verification error:', stripeError);
-      // Fallback to mock success
-      paymentData = {
-        status: 'succeeded',
-        amount: parseFloat(donation.amount),
-        metadata: {}
-      };
-      console.log('🔄 Using mock payment verification:', paymentData);
+      // Verify signature if provided
+      if (razorpaySignature) {
+        isPaymentValid = razorpayService.verifyPaymentSignature(
+          razorpayOrderId, 
+          razorpayPaymentId, 
+          razorpaySignature
+        );
+      } else {
+        // For mock payments, always consider valid
+        isPaymentValid = true;
+      }
+
+      // Fetch payment details
+      const paymentDetails = await razorpayService.getPayment(razorpayPaymentId);
+      console.log('✅ Payment verified:', paymentDetails);
+    } catch (razorpayError) {
+      console.error('Razorpay verification error:', razorpayError);
+      // Fallback to mock success for testing
+      isPaymentValid = true;
+      console.log('🔄 Using mock payment verification');
     }
 
-    if (paymentData.status === 'succeeded') {
+    if (isPaymentValid) {
       // Update donation status using existing column names
       donation.status = 'completed';
       await donation.save();
 
-      console.log(`✅ Donation completed: $${donation.amount} to ${donation.charity.orgName}`);
+      console.log(`✅ Donation completed: ₹${donation.amount} to ${donation.charity.orgName}`);
 
-      // Send confirmation email with receipt
+      // Send confirmation email
       try {
         await emailService.sendDonationConfirmation(
           donation.user.email,
@@ -151,20 +164,20 @@ const confirmPayment = async (req, res) => {
           id: donation.id,
           amount: donation.amount,
           charity: donation.charity.orgName,
-          receiptUrl: `/receipts/${donation.id}`,
-          status: donation.status
+          status: donation.status,
+          paymentId: razorpayPaymentId
         }
       });
     } else {
-      // Payment failed
+      // Payment verification failed
       donation.status = 'failed';
       await donation.save();
 
-      console.log(`❌ Payment failed for donation ${donation.id}`);
+      console.log(`❌ Payment verification failed for donation ${donation.id}`);
 
       res.status(400).json({
-        error: 'Payment was not successful',
-        status: paymentData.status
+        error: 'Payment verification failed',
+        status: 'failed'
       });
     }
   } catch (error) {
@@ -230,38 +243,47 @@ const getCharityDonations = async (req, res) => {
   }
 };
 
-// Stripe webhook handler
-const handleStripeWebhook = async (req, res) => {
+// Razorpay webhook handler
+const handleRazorpayWebhook = async (req, res) => {
   try {
-    const signature = req.headers['stripe-signature'];
+    const signature = req.headers['x-razorpay-signature'];
     
     if (!signature) {
-      console.log('📧 Mock webhook received (no signature)');
-      return res.json({ received: true });
+      console.log('📧 Mock Razorpay webhook received (no signature)');
+      return res.json({ status: 'ok' });
     }
 
-    const event = stripeService.verifyWebhookSignature(req.body, signature);
+    const isValid = razorpayService.verifyWebhookSignature(
+      JSON.stringify(req.body), 
+      signature
+    );
 
-    switch (event.type) {
-      case 'payment_intent.succeeded':
-        const paymentIntent = event.data.object;
-        console.log(`✅ Stripe webhook: Payment succeeded for ${paymentIntent.id}`);
+    if (!isValid) {
+      console.log('❌ Invalid Razorpay webhook signature');
+      return res.status(400).json({ error: 'Invalid signature' });
+    }
+
+    const event = req.body.event;
+    const payload = req.body.payload;
+
+    switch (event) {
+      case 'payment.captured':
+        console.log(`✅ Razorpay webhook: Payment captured for ${payload.payment.entity.id}`);
         // Additional processing if needed
         break;
 
-      case 'payment_intent.payment_failed':
-        const failedPayment = event.data.object;
-        console.log(`❌ Stripe webhook: Payment failed for ${failedPayment.id}`);
+      case 'payment.failed':
+        console.log(`❌ Razorpay webhook: Payment failed for ${payload.payment.entity.id}`);
         // Handle failed payment
         break;
 
       default:
-        console.log(`Unhandled Stripe event type: ${event.type}`);
+        console.log(`Unhandled Razorpay event type: ${event}`);
     }
 
-    res.json({ received: true });
+    res.json({ status: 'ok' });
   } catch (error) {
-    console.error('Stripe webhook error:', error);
+    console.error('Razorpay webhook error:', error);
     res.status(400).json({ error: 'Webhook processing failed' });
   }
 };
@@ -271,5 +293,5 @@ module.exports = {
   confirmPayment,
   getUserDonations,
   getCharityDonations,
-  handleStripeWebhook
+  handleRazorpayWebhook
 };

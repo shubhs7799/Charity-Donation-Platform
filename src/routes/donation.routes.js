@@ -5,14 +5,14 @@ const {
   confirmPayment, 
   getUserDonations, 
   getCharityDonations,
-  handleStripeWebhook 
+  handleRazorpayWebhook 
 } = require('../controllers/donationController');
 const { getDonorAnalytics } = require('../controllers/analyticsController');
 
 const router = express.Router();
 
 // Public webhook endpoint (no auth required)
-router.post('/webhook/stripe', express.raw({ type: 'application/json' }), handleStripeWebhook);
+router.post('/webhook/razorpay', express.raw({ type: 'application/json' }), handleRazorpayWebhook);
 
 // Protected donation endpoints
 router.post('/create-order', requireAuth, requireRole('user'), createPaymentOrder);
