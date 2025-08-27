@@ -130,7 +130,7 @@ const getApprovedCharities = async (req, res) => {
           const donations = await Donation.findAll({
             where: { 
               charityId: charity.id,
-              paymentStatus: 'completed'
+              status: 'completed'  // Use 'status' instead of 'paymentStatus'
             }
           });
 

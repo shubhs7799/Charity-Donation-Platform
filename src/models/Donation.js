@@ -54,6 +54,12 @@ module.exports = (sequelize) => {
       as: 'charity',
       onDelete: 'CASCADE'
     });
+
+    Donation.hasMany(models.Payment, {
+      foreignKey: 'donationId',
+      as: 'payments',
+      onDelete: 'CASCADE'
+    });
   };
 
   return Donation;

@@ -13,7 +13,7 @@
                 <h1>Admin Dashboard</h1>
                 <div class="user-info">
                     <span id="userName">Loading...</span>
-                    <a href="/pages/profile-standalone.html" class="btn btn-outline">Profile Settings</a>
+                    <a href="/pages/profile.html" class="btn btn-outline">Profile Settings</a>
                     <button onclick="logout()" class="btn btn-secondary">Logout</button>
                 </div>
             </div>
@@ -56,7 +56,7 @@
             }
             
             try {
-                const response = await axios.get('/auth/me');
+                const response = await axios.get('/api/auth/me');
                 const user = response.data.user;
                 
                 if (user.role !== 'admin') {

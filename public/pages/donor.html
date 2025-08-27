@@ -13,12 +13,24 @@
                 <h1>Donor Dashboard</h1>
                 <div class="user-info">
                     <span id="userName">Loading...</span>
-                    <a href="/pages/profile-standalone.html" class="btn btn-outline">Profile Settings</a>
+                    <a href="/pages/profile.html" class="btn btn-outline">Profile Settings</a>
                     <button onclick="logout()" class="btn btn-secondary">Logout</button>
                 </div>
             </div>
             
             <div id="alert" class="alert hidden"></div>
+            
+            <!-- Donation Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Total Donations</h3>
+                    <p id="totalDonations" class="stat-number">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Amount</h3>
+                    <p id="totalAmount" class="stat-number">₹0.00</p>
+                </div>
+            </div>
             
             <div class="dashboard-content">
                 <div class="tabs">
@@ -31,40 +43,61 @@
                     <h2>Browse Approved Charities</h2>
                     
                     <div class="search-filters">
-                        <input type="text" id="searchName" placeholder="Search by charity name..." onkeyup="filterCharities()">
-                        <input type="text" id="searchLocation" placeholder="Search by location..." onkeyup="filterCharities()">
+                        <input type="text" id="searchInput" placeholder="Search charities..." onkeyup="handleSearch()">
+                        <select id="categoryFilter" onchange="handleCategoryFilter()">
+                            <option value="">All Categories</option>
+                            <option value="education">Education</option>
+                            <option value="health">Health</option>
+                            <option value="environment">Environment</option>
+                            <option value="animals">Animals</option>
+                            <option value="poverty">Poverty</option>
+                            <option value="disaster-relief">Disaster Relief</option>
+                            <option value="human-rights">Human Rights</option>
+                            <option value="arts-culture">Arts & Culture</option>
+                            <option value="other">Other</option>
+                        </select>
                         <button onclick="clearFilters()" class="btn btn-secondary">Clear</button>
                     </div>
                     
-                    <div id="charitiesLoading" class="loading">Loading charities...</div>
-                    <div id="charitiesList" class="items-grid"></div>
+                    <div id="charitiesContainer" class="items-grid">
+                        <div class="loading">Loading charities...</div>
+                    </div>
                 </div>
 
                 <!-- My Donations Tab -->
                 <div id="donationsTab" class="tab-content hidden">
                     <h2>My Donation History</h2>
-                    <div id="donationsLoading" class="loading">Loading donations...</div>
-                    <div id="donationsList" class="items-grid"></div>
+                    <div id="donationsContainer" class="items-grid">
+                        <div class="loading">Loading donations...</div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Donation Modal -->
-    <div id="donationModal" class="modal hidden">
+    <div id="donationModal" class="modal" style="display: none;">
         <div class="modal-content">
             <div class="modal-header">
                 <h3>Make a Donation</h3>
                 <button onclick="closeDonationModal()" class="close-btn">&times;</button>
             </div>
             <div class="modal-body">
-                <div id="selectedCharity"></div>
+                <p>Donating to: <strong id="modalCharityName"></strong></p>
                 <form id="donationForm">
+                    <input type="hidden" id="donationCharityId" name="charityId">
+                    
                     <div class="form-group">
                         <label for="donationAmount">Donation Amount (₹):</label>
-                        <input type="number" id="donationAmount" min="1" step="0.01" required>
-                        <small>Amount will be processed in Indian Rupees (INR)</small>
+                        <input type="number" id="donationAmount" name="amount" min="1" step="0.01" required>
+                        <small>Minimum donation: ₹1.00 | Amount will be processed in Indian Rupees (INR)</small>
                     </div>
+                    
+                    <div class="form-group">
+                        <label for="donationMessage">Message (Optional):</label>
+                        <textarea id="donationMessage" name="message" rows="3" placeholder="Leave a message for the charity..."></textarea>
+                    </div>
+                    
                     <div class="form-group">
                         <button type="submit" class="btn btn-primary">Proceed to Payment</button>
                         <button type="button" onclick="closeDonationModal()" class="btn btn-secondary">Cancel</button>
@@ -74,41 +107,52 @@
         </div>
     </div>
     
-    <!-- Razorpay SDK -->
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <!-- Cashfree SDK -->
+    <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
     <script src="../js/auth.js"></script>
     <script src="../js/donor.js"></script>
     <script>
-        // Check authentication on page load
-        document.addEventListener('DOMContentLoaded', async function() {
-            const token = localStorage.getItem('authToken');
-            if (!token) {
-                window.location.href = '/pages/login.html';
-                return;
+        // Tab functionality
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            
+            // Remove active class from all buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            const selectedTab = document.getElementById(tabName + 'Tab');
+            if (selectedTab) {
+                selectedTab.classList.remove('hidden');
             }
             
-            try {
-                const response = await axios.get('/auth/me');
-                const user = response.data.user;
-                
-                if (user.role !== 'user') {
-                    if (user.role === 'admin') {
-                        window.location.href = '/pages/admin.html';
-                    } else if (user.role === 'charity') {
-                        window.location.href = '/pages/charity.html';
-                    }
-                    return;
-                }
-                
-                loadUserInfo();
-                loadCharities();
-                
-            } catch (error) {
-                localStorage.removeItem('authToken');
-                window.location.href = '/pages/login.html';
-            }
-        });
+            // Add active class to clicked button
+            event.target.classList.add('active');
+        }
+        
+        // Search functionality
+        function handleSearch() {
+            const searchTerm = document.getElementById('searchInput').value;
+            searchCharities(searchTerm);
+        }
+        
+        // Category filter functionality
+        function handleCategoryFilter() {
+            const category = document.getElementById('categoryFilter').value;
+            filterCharities(category);
+        }
+        
+        // Clear filters
+        function clearFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('categoryFilter').value = '';
+            displayCharities(); // Show all charities
+        }
     </script>
 </body>
 </html>

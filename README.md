@@ -1,120 +1,250 @@
 # 🎯 Charity Donation Platform
 
-A full-featured charity donation platform built with Node.js, Express, PostgreSQL, and mock payment integration. Perfect for testing and development without requiring real payment gateway credentials.
+This full-featured Charity Donation Platform built using Node.js, Express, and PostgreSQL. Here it contains all the required functionalities of a complete charity donation system like User registration, User Login, Charity Management, Admin Controls, Donation Processing with Cashfree Payment Gateway, Email Notifications, Analytics Dashboard and etc...
 
 ## ✨ Features
 
-- 🔐 **User Authentication** - JWT-based auth with role management
-- 👥 **Multi-Role System** - Admin, Charity, and Donor roles
+- 🔐 **User Authentication** - JWT-based auth with role management (Admin, Charity, Donor)
 - 🏢 **Charity Management** - Registration, approval, and profile management
-- 💳 **Mock Payment System** - Simulated payments without real credentials
+- 💳 **Cashfree Payment Gateway** - Secure payment processing with multiple payment methods
 - 📊 **Analytics Dashboard** - Comprehensive reporting and insights
 - 📧 **Email Notifications** - Welcome, approval, and donation confirmations
 - 🎨 **Responsive UI** - Clean, modern interface
-- 🔒 **Security** - Input validation, SQL injection protection
+- 🔒 **Security** - Input validation, SQL injection protection, JWT authentication
 
-## 🎭 Mock Payment Mode
+## 🚀 Setup
 
-This platform runs in **Mock Payment Mode** by default, which means:
+```bash
+$ git clone <your-repo-url>
+$ cd Charity-Donation-Platform
+$ npm install
+```
 
-- ✅ **No Razorpay account needed** - Perfect for testing
-- ✅ **No real money processed** - All payments are simulated
-- ✅ **Full functionality** - Test all features safely
-- ✅ **2-second payment simulation** - Realistic user experience
-- ✅ **Console email logs** - See notifications without email service
+Duplicate `.env.example` as `.env` and fill in environment variables:
 
-## 🚀 Quick Start
+```env
+PORT=3000
+DATABASE_URL=postgres://user:pass@localhost:5432/charity_db
+JWT_SECRET=your_jwt_secret_here
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=Admin@12345
 
-### Prerequisites
-- Node.js (v14 or higher)
-- PostgreSQL database
-- Git
+# Cashfree Payment Gateway
+CASHFREE_APP_ID=your_cashfree_app_id
+CASHFREE_SECRET_KEY=your_cashfree_secret_key
 
-### Installation
+# Optional Email Configuration
+SENDGRID_API_KEY=SG.your_sendgrid_api_key
+SENDER_EMAIL=noreply@charityplatform.com
+```
 
-1. **Clone the repository**
-   ```bash
-   git clone <your-repo-url>
-   cd Charity-Donation-Platform
-   ```
+Set up database:
+```bash
+# Create database
+createdb charity_donation_platform
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
+# Run migrations
+npx sequelize-cli db:migrate
+```
 
-3. **Set up environment variables**
-   ```bash
-   cp .env.example .env
-   ```
-   
-   The `.env` file is already configured with mock payment credentials:
-   ```env
-   PORT=3000
-   DATABASE_URL=postgres://user:pass@localhost:5432/charity_db
-   JWT_SECRET=your_jwt_secret_here
-   ADMIN_EMAIL=admin@example.com
-   ADMIN_PASSWORD=Admin@12345
-   
-   # Mock Payment Configuration (No changes needed)
-   RAZORPAY_KEY_ID=rzp_test_mock_key_for_development
-   RAZORPAY_KEY_SECRET=mock_secret_for_development_testing
-   RAZORPAY_WEBHOOK_SECRET=mock_webhook_secret_for_testing
-   
-   # Optional Email Configuration
-   SENDGRID_API_KEY=SG.your_sendgrid_api_key
-   SENDER_EMAIL=noreply@charityplatform.com
-   ```
+## 🏃 Run The Service
 
-4. **Set up database**
-   ```bash
-   # Create database
-   createdb charity_donation_platform
-   
-   # Run migrations
-   npx sequelize-cli db:migrate
-   ```
+```bash
+$ npm start
+# or for development
+$ npm run dev
+```
 
-5. **Start the server**
-   ```bash
-   npm start
-   # or for development
-   npm run dev
-   ```
+Visit: http://localhost:3000
 
-6. **Visit the application**
-   - Main app: http://localhost:3000
-   - Mock Payment Demo: http://localhost:3000/pages/mock-payment-demo.html
+## 📚 API Endpoints
 
-## 🧪 Testing the Platform
+### Authentication Routes
+
+#### Register User
+
+**POST** | `/api/auth/signup`
+
+| Key | Value | Description |
+|-----|-------|-------------|
+| name | John Doe | Full name |
+| email | john@example.com | Email address |
+| password | Password123 | Password (min 8 chars) |
+| role | user | Role: admin, charity, user |
+
+**For Charity Registration (Additional Fields):**
+| Key | Value | Description |
+|-----|-------|-------------|
+| orgName | Help Foundation | Organization name |
+| mission | Help children | Mission statement |
+| location | New York | Location |
+| goalAmount | 50000 | Fundraising goal |
+
+#### Login User
+
+**POST** | `/api/auth/login`
+
+| Key | Value |
+|-----|-------|
+| email | john@example.com |
+| password | Password123 |
+
+#### Get Current User
+
+**GET** | `/api/auth/me`
+
+*Requires: Bearer Token*
+
+#### Update Profile
+
+**PUT** | `/api/auth/profile`
+
+*Requires: Bearer Token*
+
+| Key | Value | Description |
+|-----|-------|-------------|
+| name | Updated Name | New name |
+| password | NewPassword123 | New password (optional) |
+
+### Admin Routes
+
+#### Get All Users
+
+**GET** | `/api/admin/users`
+
+*Requires: Admin Token*
+
+#### Get All Charities
+
+**GET** | `/api/admin/charities`
+
+*Requires: Admin Token*
+
+#### Approve Charity
+
+**PUT** | `/api/admin/charities/{id}/approve`
+
+*Requires: Admin Token*
+
+#### Reject Charity
+
+**PUT** | `/api/admin/charities/{id}/reject`
+
+*Requires: Admin Token*
+
+#### Delete User
+
+**DELETE** | `/api/admin/users/{id}`
+
+*Requires: Admin Token*
+
+#### Get Platform Statistics
+
+**GET** | `/api/admin/stats`
+
+*Requires: Admin Token*
+
+### Charity Routes
+
+#### Get My Profile
+
+**GET** | `/api/charity/me/profile`
+
+*Requires: Charity Token*
+
+#### Update My Profile
+
+**PUT** | `/api/charity/me/profile`
+
+*Requires: Charity Token*
+
+| Key | Value | Description |
+|-----|-------|-------------|
+| orgName | Updated Foundation | Organization name |
+| mission | Updated mission | Mission statement |
+| location | Updated Location | Location |
+| goalAmount | 75000 | Fundraising goal |
+| impactReport | Our impact... | Impact report |
+
+#### Get My Donations
+
+**GET** | `/api/donations/charity/me`
+
+*Requires: Charity Token*
+
+### Donation Routes
+
+#### Create Donation
+
+**POST** | `/api/donations/create`
+
+*Requires: User Token*
+
+| Key | Value | Description |
+|-----|-------|-------------|
+| charityId | uuid | Charity ID |
+| amount | 100.00 | Donation amount |
+| message | Keep up the great work! | Optional message |
+
+#### Process Payment
+
+**POST** | `/api/donations/process-payment`
+
+*Requires: User Token*
+
+| Key | Value | Description |
+|-----|-------|-------------|
+| donationId | uuid | Donation ID |
+| paymentMethod | cashfree | Payment method |
+
+#### Get My Donations
+
+**GET** | `/api/donations/user/me`
+
+*Requires: User Token*
+
+#### Get Donation by ID
+
+**GET** | `/api/donations/{id}`
+
+*Requires: Token*
+
+#### Payment Webhook (Cashfree)
+
+**POST** | `/api/donations/webhook/cashfree`
+
+*Internal webhook for payment processing*
+
+## 🎯 Payment Integration
+
+### Cashfree Payment Flow
+
+1. User selects charity and amount
+2. Creates donation record
+3. Initiates Cashfree payment session
+4. User completes payment
+5. Webhook confirms payment
+6. Email confirmation sent
+7. Donation marked as completed
+
+### Mock Mode
+
+If Cashfree credentials are not provided, the system runs in mock mode:
+- Payments are simulated after 2 seconds
+- All donations are marked as successful
+- Perfect for development and testing
+
+## 🧪 Testing
 
 ### Default Admin Account
 - **Email:** admin@example.com
 - **Password:** Admin@12345
 
 ### Testing Flow
-1. **Admin Setup**
-   - Login as admin
-   - Review pending charity applications
-   - Approve/reject charities
-
-2. **Charity Testing**
-   - Register as a charity
-   - Wait for admin approval
-   - Update profile and impact reports
-
-3. **Donor Testing**
-   - Register as a donor
-   - Browse approved charities
-   - Make mock donations (simulated payments)
-   - View donation history and analytics
-
-4. **Mock Payment Flow**
-   - Select charity and amount
-   - Click "Donate Now"
-   - Mock payment processes for 2 seconds
-   - Donation confirmed and recorded
-   - Email notification logged to console
+1. **Admin Setup** - Login as admin, approve charities
+2. **Charity Testing** - Register charity, wait for approval
+3. **Donor Testing** - Register donor, make donations
+4. **Payment Flow** - Complete payment via Cashfree
 
 ## 📁 Project Structure
 
@@ -124,7 +254,7 @@ Charity-Donation-Platform/
 │   ├── controllers/     # API controllers
 │   ├── models/         # Database models
 │   ├── routes/         # API routes
-│   ├── services/       # Business logic
+│   ├── services/       # Business logic (Cashfree, Email)
 │   ├── middleware/     # Auth & validation
 │   ├── migrations/     # Database migrations
 │   └── server.js       # Main server file
@@ -132,59 +262,8 @@ Charity-Donation-Platform/
 │   ├── pages/          # HTML pages
 │   ├── js/            # Frontend JavaScript
 │   └── css/           # Stylesheets
-├── API_DOCUMENTATION.md
 └── README.md
 ```
-
-## 🔄 Switching to Live Payments
-
-When ready for production with real Razorpay integration:
-
-1. **Get Razorpay Account**
-   - Sign up at [razorpay.com](https://razorpay.com)
-   - Complete business verification
-   - Get API keys from dashboard
-
-2. **Update Environment Variables**
-   ```env
-   RAZORPAY_KEY_ID=rzp_test_your_actual_key_id
-   RAZORPAY_KEY_SECRET=your_actual_razorpay_secret
-   RAZORPAY_WEBHOOK_SECRET=your_actual_webhook_secret
-   ```
-
-3. **Test with Razorpay Test Cards**
-   - Use Razorpay's test card numbers
-   - Verify payment flow
-
-4. **Go Live**
-   - Switch to live API keys
-   - Update webhook URLs
-   - Test with small amounts
-
-## 📚 API Documentation
-
-Comprehensive API documentation is available in `API_DOCUMENTATION.md` with:
-- All endpoints and parameters
-- Authentication requirements
-- Request/response examples
-- Role-based access control
-- Mock payment integration details
-
-## 🛠️ Development
-
-### Available Scripts
-- `npm start` - Start production server
-- `npm run dev` - Start development server with nodemon
-- `npx sequelize-cli db:migrate` - Run database migrations
-- `npx sequelize-cli db:seed:all` - Run database seeders
-
-### Key Technologies
-- **Backend:** Node.js, Express.js
-- **Database:** PostgreSQL, Sequelize ORM
-- **Authentication:** JWT tokens
-- **Payments:** Razorpay (with mock mode)
-- **Email:** SendGrid (optional)
-- **Frontend:** Vanilla JavaScript, CSS3
 
 ## 🔒 Security Features
 
@@ -194,26 +273,23 @@ Comprehensive API documentation is available in `API_DOCUMENTATION.md` with:
 - SQL injection protection
 - CORS configuration
 - Helmet.js security headers
+- Secure payment processing
+
+## 🛠️ Technologies Used
+
+- **Backend:** Node.js, Express.js
+- **Database:** PostgreSQL, Sequelize ORM
+- **Payment:** Cashfree Payment Gateway
+- **Authentication:** JWT tokens
+- **Email:** SendGrid
+- **Frontend:** Vanilla JavaScript, CSS3
 
 ## 📧 Email Notifications
 
 The platform sends emails for:
 - User registration welcome
 - Charity approval/rejection
-- Donation confirmations
-
-**Development Mode:** Emails are logged to console
-**Production Mode:** Configure SendGrid API key
-
-## 🎯 Mock vs Live Mode Comparison
-
-| Feature | Mock Mode | Live Mode |
-|---------|-----------|-----------|
-| Payment Processing | Simulated (2s delay) | Real Razorpay |
-| Money Transfer | No real money | Actual transactions |
-| Testing | Perfect for development | Production ready |
-| Credentials Required | None | Razorpay account |
-| Webhook Verification | Always passes | Real signature check |
+- Donation confirmations with receipt details
 
 ## 🤝 Contributing
 
@@ -225,20 +301,40 @@ The platform sends emails for:
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License.
+
+Copyright (c) 2025 Charity Donation Platform
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## 🆘 Support
 
 If you encounter any issues:
-
 1. Check the console logs for error messages
 2. Verify database connection
 3. Ensure all environment variables are set
-4. Review the API documentation
-5. Test with the mock payment demo page
+4. Review Cashfree credentials and configuration
+5. Test with mock mode first
 
 ## 🎉 Ready to Go!
 
-Your Charity Donation Platform is now ready for testing and development. The mock payment system allows you to explore all features without any external dependencies or real payment processing.
+Your Charity Donation Platform is now ready with Cashfree payment integration!
 
-Visit http://localhost:3000/pages/mock-payment-demo.html after starting the server for a comprehensive testing guide!
+**For Development:**
+- Use test Cashfree credentials or leave them empty for mock mode
+- All features work without real payment processing
+
+**For Production:**
+- Set up real Cashfree account and credentials
+- Configure SendGrid for email notifications
+- Use production database
+
+Visit http://localhost:3000 after starting the server to begin!
+
+---
+
+**Happy Coding! 🚀**

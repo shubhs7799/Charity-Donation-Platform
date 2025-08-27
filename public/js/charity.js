@@ -30,7 +30,7 @@ function showTab(tabName) {
 // Load charity profile
 async function loadProfile() {
     try {
-        const response = await axios.get('/charities/me/profile');
+        const response = await axios.get('/api/charities/me/profile');
         profile = response.data;
         
         displayProfile();
@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', function() {
             };
             
             try {
-                await axios.put('/charities/me/profile', profileData);
+                await axios.put('/api/charities/me/profile', profileData);
                 showAlert('Profile updated successfully!', 'success');
                 
                 // Reload profile to get updated data
@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const impactReport = document.getElementById('impactReport').value;
             
             try {
-                await axios.put('/charities/me/impact', { impactReport });
+                await axios.put('/api/charities/me/impact', { impactReport });
                 showAlert('Impact report updated successfully!', 'success');
                 
                 // Show updated impact report
@@ -143,10 +143,10 @@ async function loadDonations() {
     try {
         document.getElementById('donationsLoading').style.display = 'block';
         
-        const response = await axios.get('/donations/charity/me');
-        donations = response.data;
+        const response = await axios.get('/api/donations/charity/me');
+        // Extract donations array from response
+        donations = response.data.donations || [];
         
-        displayDonationsStats();
         displayDonations();
         document.getElementById('donationsLoading').style.display = 'none';
     } catch (error) {
@@ -154,37 +154,6 @@ async function loadDonations() {
         showAlert('Failed to load donations');
         document.getElementById('donationsLoading').style.display = 'none';
     }
-}
-
-// Display donation statistics
-function displayDonationsStats() {
-    const statsContainer = document.getElementById('donationsStats');
-    
-    if (donations.length === 0) {
-        statsContainer.innerHTML = '<p class="no-data">No donations received yet.</p>';
-        return;
-    }
-    
-    const totalAmount = donations.reduce((sum, donation) => sum + parseFloat(donation.amount), 0);
-    const totalDonations = donations.length;
-    const averageDonation = totalAmount / totalDonations;
-    
-    statsContainer.innerHTML = `
-        <div class="stats-grid">
-            <div class="stat-card">
-                <h3>$${totalAmount.toFixed(2)}</h3>
-                <p>Total Raised</p>
-            </div>
-            <div class="stat-card">
-                <h3>${totalDonations}</h3>
-                <p>Total Donations</p>
-            </div>
-            <div class="stat-card">
-                <h3>$${averageDonation.toFixed(2)}</h3>
-                <p>Average Donation</p>
-            </div>
-        </div>
-    `;
 }
 
 // Display donations list
@@ -208,12 +177,7 @@ function displayDonations() {
                 <p><strong>Email:</strong> ${donation.user ? donation.user.email : 'Not available'}</p>
                 <p><strong>Date:</strong> ${new Date(donation.createdAt).toLocaleDateString()}</p>
                 <p><strong>Time:</strong> ${new Date(donation.createdAt).toLocaleTimeString()}</p>
-            </div>
-            
-            <div class="card-actions">
-                <button onclick="sendThankYou('${donation.user ? donation.user.email : ''}', '${donation.user ? donation.user.name : 'Anonymous'}')" class="btn btn-secondary">
-                    💌 Send Thank You
-                </button>
+                ${donation.message ? `<p><strong>Message:</strong> ${donation.message}</p>` : ''}
             </div>
         </div>
     `).join('');
@@ -239,18 +203,7 @@ async function loadImpactReport() {
     }
 }
 
-// Send thank you (placeholder)
-function sendThankYou(email, name) {
-    if (email) {
-        showAlert(`Thank you message would be sent to ${name} (${email})`, 'success');
-    } else {
-        showAlert('Cannot send thank you - donor information not available', 'error');
-    }
-    // In a real app, this would trigger an email
-}
-
 // Make functions global
 window.showTab = showTab;
 window.loadProfile = loadProfile;
 window.loadDonations = loadDonations;
-window.sendThankYou = sendThankYou;

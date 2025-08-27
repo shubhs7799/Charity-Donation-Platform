@@ -34,10 +34,11 @@ app.use('/api/charities', require('./routes/charity.routes'));
 app.use('/api/user', require('./routes/user.routes'));
 app.use('/api/donations', require('./routes/donation.routes'));
 
-// Razorpay public key endpoint
-app.get('/api/config/razorpay', (req, res) => {
+// Cashfree config endpoint
+app.get('/api/config/cashfree', (req, res) => {
   res.json({
-    keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock_key'
+    appId: process.env.CASHFREE_APP_ID || 'TEST_APP_ID',
+    environment: process.env.NODE_ENV === 'production' ? 'PRODUCTION' : 'SANDBOX'
   });
 });
 
@@ -61,33 +62,33 @@ async function startServer() {
       console.log(`   🏠 Home: http://localhost:${PORT}/`);
       console.log(`   🔑 Login: http://localhost:${PORT}/pages/login.html`);
       console.log(`   📝 Signup: http://localhost:${PORT}/pages/signup.html`);
-      console.log(`   🎭 Mock Payment Demo: http://localhost:${PORT}/pages/mock-payment-demo.html`);
       console.log(`   ❤️  Health: http://localhost:${PORT}/health`);
       console.log(`\n🔑 Admin Login Credentials:`);
       console.log(`   📧 Email: admin@example.com`);
       console.log(`   🔒 Password: Admin@12345`);
       
-      // Check if running in mock mode
-      const isMockMode = process.env.RAZORPAY_KEY_ID === 'rzp_test_mock_key_for_development';
+      // Check if running with Cashfree
+      const hasCashfree = process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY;
       
-      if (isMockMode) {
-        console.log(`\n🎭 MOCK PAYMENT MODE ACTIVE:`);
-        console.log(`   💳 No real Razorpay credentials detected`);
+      if (hasCashfree) {
+        console.log(`\n💳 CASHFREE PAYMENT GATEWAY:`);
+        console.log(`   ✅ Cashfree credentials detected`);
+        console.log(`   🏦 Environment: ${process.env.NODE_ENV === 'production' ? 'PRODUCTION' : 'SANDBOX'}`);
+        console.log(`   💰 Real payment processing enabled`);
+        console.log(`   📧 Email notifications via console logs`);
+      } else {
+        console.log(`\n🎭 MOCK PAYMENT MODE:`);
+        console.log(`   ⚠️  No Cashfree credentials found`);
         console.log(`   🧪 All payments will be simulated`);
         console.log(`   📧 Email notifications via console logs`);
-        console.log(`   ✅ Perfect for testing and development`);
-        console.log(`\n🎯 How to test:`);
-        console.log(`   1. Visit mock payment demo page above`);
-        console.log(`   2. Login as admin and approve charities`);
-        console.log(`   3. Login as donor and make test donations`);
-        console.log(`   4. Check console for email logs`);
-        console.log(`   5. View donation history and analytics`);
-      } else {
-        console.log(`\n💳 v4 Features (Live Razorpay Mode):`);
-        console.log(`   💰 Real Razorpay payment integration`);
-        console.log(`   📧 Console email logs (configure SendGrid for production)`);
-        console.log(`   📊 Enhanced dashboards with analytics`);
       }
+      
+      console.log(`\n🎯 How to test:`);
+      console.log(`   1. Login as admin and approve charities`);
+      console.log(`   2. Login as donor and make donations`);
+      console.log(`   3. ${hasCashfree ? 'Complete payment via Cashfree' : 'Payments will be auto-completed (mock mode)'}`);
+      console.log(`   4. Check console for email logs`);
+      console.log(`   5. View donation history and analytics`);
     });
   } catch (error) {
     console.error('❌ Unable to connect to database:', error);

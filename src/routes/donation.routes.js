@@ -1,24 +1,28 @@
 const express = require('express');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { 
-  createPaymentOrder, 
-  confirmPayment, 
+  createPaymentOrder,
+  getPaymentStatus,
+  verifyPayment,
+  handleCashfreeWebhook,
   getUserDonations, 
   getCharityDonations,
-  handleRazorpayWebhook 
+  getDonationSummary
 } = require('../controllers/donationController');
-const { getDonorAnalytics } = require('../controllers/analyticsController');
 
 const router = express.Router();
 
 // Public webhook endpoint (no auth required)
-router.post('/webhook/razorpay', express.raw({ type: 'application/json' }), handleRazorpayWebhook);
+router.post('/webhook/cashfree', express.raw({ type: 'application/json' }), handleCashfreeWebhook);
+
+// Public payment status endpoint (for redirects)
+router.get('/status/:orderId', getPaymentStatus);
 
 // Protected donation endpoints
 router.post('/create-order', requireAuth, requireRole('user'), createPaymentOrder);
-router.post('/confirm', requireAuth, requireRole('user'), confirmPayment);
+router.post('/verify', requireAuth, requireRole('user'), verifyPayment);
 router.get('/me', requireAuth, requireRole('user'), getUserDonations);
-router.get('/me/summary', requireAuth, requireRole('user'), getDonorAnalytics);
+router.get('/me/summary', requireAuth, requireRole('user'), getDonationSummary);
 
 // Charity donation endpoints
 router.get('/charity/me', requireAuth, requireRole('charity'), getCharityDonations);

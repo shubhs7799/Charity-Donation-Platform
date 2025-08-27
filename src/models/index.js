@@ -15,9 +15,10 @@ if (dbConfig.use_env_variable) {
 const User = require('./User')(sequelize);
 const CharityProfile = require('./CharityProfile')(sequelize);
 const Donation = require('./Donation')(sequelize);
+const Payment = require('./Payment')(sequelize);
 
 // Set up associations
-const models = { User, CharityProfile, Donation };
+const models = { User, CharityProfile, Donation, Payment };
 
 Object.keys(models).forEach(modelName => {
   if (models[modelName].associate) {

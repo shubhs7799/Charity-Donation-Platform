@@ -196,12 +196,17 @@ const me = async (req, res) => {
 // Update personal information
 const updateProfile = async (req, res) => {
   try {
-    const { name, phone, address } = req.body;
+    const { name, phone, address, password } = req.body;
     const userId = req.user.id;
 
     // Validate input
     if (!name || name.trim().length < 2) {
       return res.status(400).json({ error: 'Name must be at least 2 characters long' });
+    }
+
+    // Validate password if provided
+    if (password && password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long' });
     }
 
     // Find and update user
@@ -210,12 +215,20 @@ const updateProfile = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Update user information
-    await user.update({
+    // Prepare update data
+    const updateData = {
       name: name.trim(),
       phone: phone ? phone.trim() : null,
       address: address ? address.trim() : null
-    });
+    };
+
+    // Hash password if provided
+    if (password) {
+      updateData.password = await bcrypt.hash(password, 10);
+    }
+
+    // Update user information
+    await user.update(updateData);
 
     // Return updated user data (excluding password)
     const userData = {

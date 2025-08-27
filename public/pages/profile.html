@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Settings - Charity Platform</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .profile-container {
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        
+        .profile-header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .profile-form {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+        
+        .alert {
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .alert.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .alert.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        
+        .user-role {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            text-transform: capitalize;
+        }
+        
+        .role-admin {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .role-charity {
+            background: #f0f9ff;
+            color: #0369a1;
+        }
+        
+        .role-user {
+            background: #f0fdf4;
+            color: #166534;
+        }
+    </style>
+</head>
+<body>
+    <div class="profile-container">
+        <div class="profile-header">
+            <h1>Profile Settings</h1>
+            <p>Update your account information</p>
+        </div>
+        
+        <div id="alert" class="alert"></div>
+        
+        <div id="loadingMessage" class="loading">Loading profile...</div>
+        
+        <div id="profileForm" class="profile-form" style="display: none;">
+            <form id="updateForm">
+                <div class="form-group">
+                    <label for="userName">Full Name</label>
+                    <input type="text" id="userName" name="name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="userEmail">Email Address</label>
+                    <input type="email" id="userEmail" name="email" required readonly>
+                    <small style="color: #666; font-size: 14px;">Email cannot be changed</small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="userRole">Account Type</label>
+                    <span id="userRole" class="user-role"></span>
+                </div>
+                
+                <div class="form-group">
+                    <label for="newPassword">New Password (Optional)</label>
+                    <input type="password" id="newPassword" name="password" placeholder="Leave blank to keep current password">
+                    <small style="color: #666; font-size: 14px;">Minimum 8 characters</small>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Update Profile</button>
+                    <button type="button" class="btn btn-secondary" onclick="goBack()">Go Back</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <script src="../js/auth.js"></script>
+    <script>
+        let currentUser = null;
+        
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                await loadProfile();
+                setupForm();
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showAlert('Failed to load profile', 'error');
+            }
+        });
+        
+        // Load user profile
+        async function loadProfile() {
+            try {
+                const response = await axios.get('/api/auth/me');
+                currentUser = response.data.user;
+                
+                // Populate form
+                document.getElementById('userName').value = currentUser.name || '';
+                document.getElementById('userEmail').value = currentUser.email || '';
+                
+                // Set role badge
+                const roleElement = document.getElementById('userRole');
+                roleElement.textContent = currentUser.role || 'user';
+                roleElement.className = `user-role role-${currentUser.role || 'user'}`;
+                
+                // Show form, hide loading
+                document.getElementById('loadingMessage').style.display = 'none';
+                document.getElementById('profileForm').style.display = 'block';
+                
+            } catch (error) {
+                console.error('Load profile error:', error);
+                showAlert('Failed to load profile. Please login again.', 'error');
+                setTimeout(() => {
+                    window.location.href = '/pages/login.html';
+                }, 2000);
+            }
+        }
+        
+        // Setup form submission
+        function setupForm() {
+            document.getElementById('updateForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const formData = new FormData(e.target);
+                const updateData = {};
+                
+                // Get form values
+                const name = formData.get('name').trim();
+                const password = formData.get('password').trim();
+                
+                if (!name) {
+                    showAlert('Name is required', 'error');
+                    return;
+                }
+                
+                updateData.name = name;
+                
+                // Only include password if provided
+                if (password) {
+                    if (password.length < 8) {
+                        showAlert('Password must be at least 8 characters', 'error');
+                        return;
+                    }
+                    updateData.password = password;
+                }
+                
+                try {
+                    // Disable submit button
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Updating...';
+                    
+                    const response = await axios.put('/api/auth/profile', updateData);
+                    
+                    if (response.data.success) {
+                        showAlert('Profile updated successfully!', 'success');
+                        
+                        // Clear password field
+                        document.getElementById('newPassword').value = '';
+                        
+                        // Update current user data
+                        currentUser.name = updateData.name;
+                    } else {
+                        showAlert(response.data.message || 'Update failed', 'error');
+                    }
+                    
+                } catch (error) {
+                    console.error('Update error:', error);
+                    const message = error.response?.data?.message || 'Failed to update profile';
+                    showAlert(message, 'error');
+                } finally {
+                    // Re-enable submit button
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Update Profile';
+                }
+            });
+        }
+        
+        // Show alert message
+        function showAlert(message, type = 'success') {
+            const alertElement = document.getElementById('alert');
+            alertElement.textContent = message;
+            alertElement.className = `alert ${type}`;
+            alertElement.style.display = 'block';
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                alertElement.style.display = 'none';
+            }, 5000);
+        }
+        
+        // Go back to previous page
+        function goBack() {
+            if (currentUser) {
+                // Redirect based on user role
+                switch (currentUser.role) {
+                    case 'admin':
+                        window.location.href = '/pages/admin.html';
+                        break;
+                    case 'charity':
+                        window.location.href = '/pages/charity.html';
+                        break;
+                    case 'user':
+                    default:
+                        window.location.href = '/pages/donor.html';
+                        break;
+                }
+            } else {
+                window.history.back();
+            }
+        }
+    </script>
+</body>
+</html>

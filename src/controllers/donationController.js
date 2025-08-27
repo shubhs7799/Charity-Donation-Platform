@@ -1,297 +1,386 @@
-const { User, CharityProfile, Donation } = require('../models');
-const razorpayService = require('../services/razorpayService');
-const emailService = require('../services/emailService');
+const { User, CharityProfile, Donation, Payment } = require('../models');
+const { createOrder, fetchPaymentStatus } = require('../services/cashfreeService');
+const db = require('../models');
+const { sequelize } = db;
 
 // Create payment order (Step 1 of donation process)
 const createPaymentOrder = async (req, res) => {
-  try {
-    const { charityId, amount } = req.body;
-    const userId = req.user.id;
-
-    console.log(`💳 Creating Razorpay order: ₹${amount} from user ${userId} to charity ${charityId}`);
-
-    // Validate input
-    if (!charityId || !amount || amount <= 0) {
-      return res.status(400).json({ error: 'Charity ID and valid amount are required' });
-    }
-
-    // Check if charity exists and is approved
-    const charity = await CharityProfile.findOne({
-      where: { id: charityId, status: 'approved' },
-      include: [{ model: User, as: 'user', attributes: ['name', 'email'] }]
-    });
-
-    if (!charity) {
-      return res.status(404).json({ error: 'Charity not found or not approved' });
-    }
-
-    console.log(`✅ Charity found: ${charity.orgName}`);
-
-    // Create Razorpay order
-    let orderData;
+    const transaction = await sequelize.transaction();
+    
     try {
-      orderData = await razorpayService.createOrder(
-        amount,
-        'INR',
-        {
-          userId,
-          charityId,
-          charityName: charity.orgName,
-          donorEmail: req.user.email
+        const { charityId, amount } = req.body;
+        const userId = req.user.id;
+
+        console.log(`💳 Creating donation order: ₹${amount} from user ${userId} to charity ${charityId}`);
+
+        // Validate input
+        if (!charityId || !amount || amount <= 0) {
+            await transaction.rollback();
+            return res.status(400).json({ error: 'Charity ID and valid amount are required' });
         }
-      );
-      console.log('✅ Razorpay order created:', orderData);
-    } catch (razorpayError) {
-      console.error('Razorpay error:', razorpayError);
-      // Fallback to mock payment
-      orderData = {
-        id: 'order_mock_' + Date.now(),
-        amount: amount * 100,
-        currency: 'INR',
-        status: 'created'
-      };
-      console.log('🔄 Using mock Razorpay order:', orderData);
+
+        // Get user within transaction to ensure data consistency
+        const user = await User.findByPk(userId, { transaction });
+        
+        if (!user) {
+            await transaction.rollback();
+            return res.status(404).json({ error: 'User not found' });
+        }
+
+        // Check if charity exists and is approved
+        const charity = await CharityProfile.findOne({
+            where: { id: charityId, status: 'approved' },
+            include: [{ model: User, as: 'user', attributes: ['name', 'email'] }],
+            transaction
+        });
+
+        if (!charity) {
+            await transaction.rollback();
+            return res.status(404).json({ error: 'Charity not found or not approved' });
+        }
+
+        console.log(`✅ Charity found: ${charity.orgName}`);
+
+        // Check for existing pending payment for this user
+        const existingPayment = await Payment.findOne({
+            where: {
+                userId: userId,
+                status: 'PENDING'
+            },
+            transaction
+        });
+
+        if (existingPayment) {
+            await transaction.rollback();
+            return res.status(400).json({ 
+                error: 'You already have a pending payment. Please complete or cancel it first.',
+                orderId: existingPayment.orderId
+            });
+        }
+
+        // Create donation record with pending status
+        const donation = await Donation.create({
+            donorId: userId,
+            charityId,
+            amount,
+            status: 'pending',
+            message: `Donation to ${charity.orgName}`
+        }, { transaction });
+
+        console.log(`✅ Donation record created: ${donation.id}`);
+
+        await transaction.commit();
+
+        // Generate unique order ID
+        const orderId = `donation_${userId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const customerId = `customer_${userId}`;
+        
+        // Ensure valid phone number (10 digits for Indian numbers)
+        let customerPhone = "9999999999"; // Default fallback
+        if (user.phone) {
+            // Clean and validate phone number
+            const cleanPhone = user.phone.toString().replace(/\D/g, ''); // Remove non-digits
+            if (cleanPhone.length >= 10 && cleanPhone.length <= 12) {
+                customerPhone = cleanPhone.slice(-10); // Take last 10 digits
+            }
+        }
+        
+        console.log(`📱 Using phone number: ${customerPhone} for user ${userId}`);
+
+        // Create order (this will handle its own transaction)
+        const paymentSessionId = await createOrder(
+            amount,
+            'INR',
+            orderId,
+            customerId,
+            customerPhone,
+            userId,
+            charityId,
+            donation.id
+        );
+
+        res.status(200).json({
+            success: true,
+            paymentSessionId,
+            orderId,
+            amount,
+            donationId: donation.id,
+            charity: {
+                id: charity.id,
+                name: charity.orgName,
+                mission: charity.mission
+            },
+            message: 'Payment order created successfully'
+        });
+
+    } catch (error) {
+        if (!transaction.finished) {
+            await transaction.rollback();
+        }
+        console.error('Error in createPaymentOrder:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to create payment order',
+            details: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+        });
     }
-
-    // Create pending donation record using existing table structure
-    const donation = await Donation.create({
-      donorId: userId,  // Using existing column name
-      charityId,
-      amount,
-      status: 'pending',  // Using existing column name
-      message: `Donation to ${charity.orgName}`
-    });
-
-    console.log(`✅ Donation record created: ${donation.id}`);
-
-    res.json({
-      donationId: donation.id,
-      razorpayOrderId: orderData.id,
-      amount: orderData.amount, // Amount in paise
-      currency: orderData.currency,
-      charity: {
-        id: charity.id,
-        name: charity.orgName,
-        mission: charity.mission
-      },
-      razorpayKeyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock_key'
-    });
-  } catch (error) {
-    console.error('Create payment order error:', error);
-    res.status(500).json({ 
-      error: 'Failed to create payment order',
-      details: error.message 
-    });
-  }
 };
 
-// Confirm payment (Step 2 of donation process)
-const confirmPayment = async (req, res) => {
-  try {
-    const { donationId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
-
-    console.log(`✅ Confirming Razorpay payment: donation ${donationId}, payment ${razorpayPaymentId}`);
-
-    if (!donationId || !razorpayOrderId || !razorpayPaymentId) {
-      return res.status(400).json({ error: 'Donation ID, Order ID, and Payment ID are required' });
-    }
-
-    // Find the donation using existing column names
-    const donation = await Donation.findOne({
-      where: { id: donationId, donorId: req.user.id },
-      include: [
-        { model: User, as: 'user', attributes: ['name', 'email'] },
-        { model: CharityProfile, as: 'charity', attributes: ['orgName', 'mission'] }
-      ]
-    });
-
-    if (!donation) {
-      return res.status(404).json({ error: 'Donation not found' });
-    }
-
-    console.log(`✅ Donation found: ${donation.id}`);
-
-    // Verify payment with Razorpay
-    let isPaymentValid = false;
+// Get payment status (for redirects from Cashfree)
+const getPaymentStatus = async (req, res) => {
     try {
-      // Verify signature if provided
-      if (razorpaySignature) {
-        isPaymentValid = razorpayService.verifyPaymentSignature(
-          razorpayOrderId, 
-          razorpayPaymentId, 
-          razorpaySignature
-        );
-      } else {
-        // For mock payments, always consider valid
-        isPaymentValid = true;
-      }
-
-      // Fetch payment details
-      const paymentDetails = await razorpayService.getPayment(razorpayPaymentId);
-      console.log('✅ Payment verified:', paymentDetails);
-    } catch (razorpayError) {
-      console.error('Razorpay verification error:', razorpayError);
-      // Fallback to mock success for testing
-      isPaymentValid = true;
-      console.log('🔄 Using mock payment verification');
-    }
-
-    if (isPaymentValid) {
-      // Update donation status using existing column names
-      donation.status = 'completed';
-      await donation.save();
-
-      console.log(`✅ Donation completed: ₹${donation.amount} to ${donation.charity.orgName}`);
-
-      // Send confirmation email
-      try {
-        await emailService.sendDonationConfirmation(
-          donation.user.email,
-          donation.user.name,
-          donation.charity.orgName,
-          donation.amount,
-          donation.id
-        );
-        console.log('✅ Confirmation email sent');
-      } catch (emailError) {
-        console.error('Email sending failed:', emailError);
-        // Don't fail the donation if email fails
-      }
-
-      res.json({
-        success: true,
-        donation: {
-          id: donation.id,
-          amount: donation.amount,
-          charity: donation.charity.orgName,
-          status: donation.status,
-          paymentId: razorpayPaymentId
+        const { orderId } = req.params;
+        
+        if (!orderId) {
+            return res.redirect('/pages/donor.html?payment=error&message=Invalid order ID');
         }
-      });
-    } else {
-      // Payment verification failed
-      donation.status = 'failed';
-      await donation.save();
 
-      console.log(`❌ Payment verification failed for donation ${donation.id}`);
-
-      res.status(400).json({
-        error: 'Payment verification failed',
-        status: 'failed'
-      });
+        console.log(`Processing payment status for order: ${orderId}`);
+        
+        // Fetch payment status (this will handle its own transaction)
+        const status = await fetchPaymentStatus(orderId);
+        
+        // Redirect based on status
+        switch (status) {
+            case 'SUCCESS':
+                res.redirect('/pages/donor.html?payment=success&message=Payment completed successfully');
+                break;
+            case 'FAILED':
+                res.redirect('/pages/donor.html?payment=failed&message=Payment failed');
+                break;
+            case 'PENDING':
+                res.redirect('/pages/donor.html?payment=pending&message=Payment is being processed');
+                break;
+            default:
+                res.redirect('/pages/donor.html?payment=error&message=Unknown payment status');
+        }
+        
+    } catch (error) {
+        console.error('Error fetching payment status:', error);
+        res.redirect('/pages/donor.html?payment=error&message=Status check failed');
     }
-  } catch (error) {
-    console.error('Confirm payment error:', error);
-    res.status(500).json({ 
-      error: 'Failed to confirm payment',
-      details: error.message 
-    });
-  }
+};
+
+// Verify payment (API endpoint)
+const verifyPayment = async (req, res) => {
+    try {
+        const { orderId } = req.body;
+
+        console.log(`✅ Verifying payment: order ${orderId}`);
+
+        if (!orderId) {
+            return res.status(400).json({ error: 'Order ID is required' });
+        }
+
+        // Fetch payment status
+        const status = await fetchPaymentStatus(orderId);
+
+        if (status === 'SUCCESS') {
+            res.json({
+                success: true,
+                message: 'Payment verified successfully',
+                status: status
+            });
+        } else {
+            res.status(400).json({
+                success: false,
+                error: 'Payment verification failed',
+                status: status
+            });
+        }
+    } catch (error) {
+        console.error('Verify payment error:', error);
+        res.status(500).json({ 
+            error: 'Failed to verify payment',
+            details: error.message 
+        });
+    }
+};
+
+// Handle Cashfree webhook
+const handleCashfreeWebhook = async (req, res) => {
+    try {
+        const signature = req.headers['x-cf-signature'];
+        const timestamp = req.headers['x-cf-timestamp'];
+        const rawBody = req.body;
+
+        console.log('📨 Cashfree webhook received');
+
+        // For now, just acknowledge the webhook
+        // You can add signature verification here if needed
+        
+        const webhookData = JSON.parse(rawBody.toString());
+        console.log('Webhook data:', webhookData);
+
+        if (webhookData.type === 'PAYMENT_SUCCESS_WEBHOOK') {
+            const { order } = webhookData.data;
+            if (order && order.order_id) {
+                // Update payment status
+                await fetchPaymentStatus(order.order_id);
+            }
+        }
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Cashfree webhook error:', error);
+        res.status(500).json({ error: 'Webhook processing failed' });
+    }
 };
 
 // Get user's donations
 const getUserDonations = async (req, res) => {
-  try {
-    const donations = await Donation.findAll({
-      where: { donorId: req.user.id },  // Using existing column name
-      include: [
-        { model: CharityProfile, as: 'charity', attributes: ['orgName', 'mission'] }
-      ],
-      order: [['createdAt', 'DESC']]
-    });
+    try {
+        const donations = await Donation.findAll({
+            where: { donorId: req.user.id },
+            include: [
+                { model: CharityProfile, as: 'charity', attributes: ['orgName', 'mission', 'category'] }
+            ],
+            order: [['createdAt', 'DESC']]
+        });
 
-    // Map to expected format for frontend
-    const formattedDonations = donations.map(donation => ({
-      ...donation.toJSON(),
-      paymentStatus: donation.status  // Map status to paymentStatus for frontend compatibility
-    }));
+        // Format donations for frontend
+        const formattedDonations = donations.map(donation => ({
+            id: donation.id,
+            amount: donation.amount,
+            status: donation.status,
+            message: donation.message,
+            createdAt: donation.createdAt,
+            charity: {
+                id: donation.charity.id,
+                name: donation.charity.orgName,
+                mission: donation.charity.mission,
+                category: donation.charity.category
+            }
+        }));
 
-    res.json(formattedDonations);
-  } catch (error) {
-    console.error('Get user donations error:', error);
-    res.status(500).json({ error: 'Failed to fetch donations' });
-  }
+        res.json({
+            success: true,
+            donations: formattedDonations
+        });
+    } catch (error) {
+        console.error('Get user donations error:', error);
+        res.status(500).json({ error: 'Failed to fetch donations' });
+    }
 };
 
 // Get charity's received donations
 const getCharityDonations = async (req, res) => {
-  try {
-    // Find user's charity profile
-    const charityProfile = await CharityProfile.findOne({
-      where: { userId: req.user.id }
-    });
+    try {
+        // Find user's charity profile
+        const charityProfile = await CharityProfile.findOne({
+            where: { userId: req.user.id }
+        });
 
-    if (!charityProfile) {
-      return res.status(404).json({ error: 'Charity profile not found' });
+        if (!charityProfile) {
+            return res.status(404).json({ error: 'Charity profile not found' });
+        }
+
+        const donations = await Donation.findAll({
+            where: { 
+                charityId: charityProfile.id,
+                status: 'completed'
+            },
+            include: [
+                { model: User, as: 'user', attributes: ['name', 'email'] }
+            ],
+            order: [['createdAt', 'DESC']]
+        });
+
+        // Format donations for frontend
+        const formattedDonations = donations.map(donation => ({
+            id: donation.id,
+            amount: donation.amount,
+            status: donation.status,
+            message: donation.message,
+            createdAt: donation.createdAt,
+            donor: {
+                name: donation.user.name,
+                email: donation.user.email
+            }
+        }));
+
+        res.json({
+            success: true,
+            donations: formattedDonations
+        });
+    } catch (error) {
+        console.error('Get charity donations error:', error);
+        res.status(500).json({ error: 'Failed to fetch donations' });
     }
-
-    const donations = await Donation.findAll({
-      where: { 
-        charityId: charityProfile.id,
-        status: 'completed'  // Using existing column name
-      },
-      include: [
-        { model: User, as: 'user', attributes: ['name', 'email'] }
-      ],
-      order: [['createdAt', 'DESC']]
-    });
-
-    res.json(donations);
-  } catch (error) {
-    console.error('Get charity donations error:', error);
-    res.status(500).json({ error: 'Failed to fetch donations' });
-  }
 };
 
-// Razorpay webhook handler
-const handleRazorpayWebhook = async (req, res) => {
-  try {
-    const signature = req.headers['x-razorpay-signature'];
-    
-    if (!signature) {
-      console.log('📧 Mock Razorpay webhook received (no signature)');
-      return res.json({ status: 'ok' });
+// Get donation summary for user
+const getDonationSummary = async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        // Get donation statistics
+        const totalDonations = await Donation.count({
+            where: { donorId: userId, status: 'completed' }
+        });
+
+        const totalAmount = await Donation.sum('amount', {
+            where: { donorId: userId, status: 'completed' }
+        }) || 0;
+
+        // Get recent donations
+        const recentDonations = await Donation.findAll({
+            where: { donorId: userId, status: 'completed' },
+            include: [
+                { model: CharityProfile, as: 'charity', attributes: ['orgName', 'category'] }
+            ],
+            order: [['createdAt', 'DESC']],
+            limit: 5
+        });
+
+        // Get donations by category
+        const donationsByCategory = await Donation.findAll({
+            where: { donorId: userId, status: 'completed' },
+            include: [
+                { model: CharityProfile, as: 'charity', attributes: ['category'] }
+            ],
+            attributes: ['amount'],
+            raw: true
+        });
+
+        // Group by category
+        const categoryStats = {};
+        donationsByCategory.forEach(donation => {
+            const category = donation['charity.category'] || 'other';
+            if (!categoryStats[category]) {
+                categoryStats[category] = { count: 0, amount: 0 };
+            }
+            categoryStats[category].count++;
+            categoryStats[category].amount += parseFloat(donation.amount);
+        });
+
+        res.json({
+            success: true,
+            summary: {
+                totalDonations,
+                totalAmount: parseFloat(totalAmount).toFixed(2),
+                recentDonations: recentDonations.map(d => ({
+                    id: d.id,
+                    amount: d.amount,
+                    charity: d.charity.orgName,
+                    category: d.charity.category,
+                    createdAt: d.createdAt
+                })),
+                categoryStats
+            }
+        });
+    } catch (error) {
+        console.error('Get donation summary error:', error);
+        res.status(500).json({ error: 'Failed to fetch donation summary' });
     }
-
-    const isValid = razorpayService.verifyWebhookSignature(
-      JSON.stringify(req.body), 
-      signature
-    );
-
-    if (!isValid) {
-      console.log('❌ Invalid Razorpay webhook signature');
-      return res.status(400).json({ error: 'Invalid signature' });
-    }
-
-    const event = req.body.event;
-    const payload = req.body.payload;
-
-    switch (event) {
-      case 'payment.captured':
-        console.log(`✅ Razorpay webhook: Payment captured for ${payload.payment.entity.id}`);
-        // Additional processing if needed
-        break;
-
-      case 'payment.failed':
-        console.log(`❌ Razorpay webhook: Payment failed for ${payload.payment.entity.id}`);
-        // Handle failed payment
-        break;
-
-      default:
-        console.log(`Unhandled Razorpay event type: ${event}`);
-    }
-
-    res.json({ status: 'ok' });
-  } catch (error) {
-    console.error('Razorpay webhook error:', error);
-    res.status(400).json({ error: 'Webhook processing failed' });
-  }
 };
 
-module.exports = {
-  createPaymentOrder,
-  confirmPayment,
-  getUserDonations,
-  getCharityDonations,
-  handleRazorpayWebhook
+module.exports = { 
+    createPaymentOrder,
+    getPaymentStatus,
+    verifyPayment,
+    handleCashfreeWebhook,
+    getUserDonations, 
+    getCharityDonations,
+    getDonationSummary
 };

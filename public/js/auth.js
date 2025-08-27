@@ -1,10 +1,6 @@
 // Authentication and frontend logic using Axios
 
-// API base URL
-const API_BASE = '/api';
-
-// Configure axios defaults
-axios.defaults.baseURL = API_BASE;
+// Configure axios defaults (no baseURL to avoid double /api/)
 axios.defaults.headers.common['Content-Type'] = 'application/json';
 
 // Axios interceptors for token management
@@ -84,7 +80,7 @@ function redirectByRole(role) {
 // Authentication functions using Axios
 async function login(email, password) {
     try {
-        const response = await axios.post('/auth/login', {
+        const response = await axios.post('/api/auth/login', {
             email,
             password
         });
@@ -109,7 +105,7 @@ async function login(email, password) {
 
 async function signup(userData) {
     try {
-        const response = await axios.post('/auth/signup', userData);
+        const response = await axios.post('/api/auth/signup', userData);
         
         const { token, user } = response.data;
         
@@ -131,7 +127,7 @@ async function signup(userData) {
 
 async function getCurrentUser() {
     try {
-        const response = await axios.get('/auth/me');
+        const response = await axios.get('/api/auth/me');
         return response.data.user;
     } catch (error) {
         return null;
@@ -200,34 +196,34 @@ async function loadUserInfo() {
 const api = {
     // Admin endpoints
     admin: {
-        getCharities: () => axios.get('/admin/charities'),
-        approveCharity: (id) => axios.patch(`/admin/charities/${id}/approve`),
-        rejectCharity: (id) => axios.patch(`/admin/charities/${id}/reject`),
-        getUsers: () => axios.get('/admin/users'),
-        deleteUser: (id) => axios.delete(`/admin/users/${id}`),
-        deleteCharity: (id) => axios.delete(`/admin/charities/${id}`)
+        getCharities: () => axios.get('/api/admin/charities'),
+        approveCharity: (id) => axios.patch(`/api/admin/charities/${id}/approve`),
+        rejectCharity: (id) => axios.patch(`/api/admin/charities/${id}/reject`),
+        getUsers: () => axios.get('/api/admin/users'),
+        deleteUser: (id) => axios.delete(`/api/admin/users/${id}`),
+        deleteCharity: (id) => axios.delete(`/api/admin/charities/${id}`)
     },
     
     // Charity endpoints
     charity: {
-        getProfile: () => axios.get('/charities/me'),
-        updateProfile: (data) => axios.put('/charities/me', data),
-        getDonations: () => axios.get('/charities/me/donations'),
-        updateImpact: (report) => axios.put('/charities/me/impact', { impactReport: report })
+        getProfile: () => axios.get('/api/charities/me'),
+        updateProfile: (data) => axios.put('/api/charities/me', data),
+        getDonations: () => axios.get('/api/charities/me/donations'),
+        updateImpact: (report) => axios.put('/api/charities/me/impact', { impactReport: report })
     },
     
     // Public charity endpoints
     charities: {
-        getAll: (params = {}) => axios.get('/charities', { params }),
-        getById: (id) => axios.get(`/charities/${id}`),
-        getImpact: (id) => axios.get(`/charities/${id}/impact`)
+        getAll: (params = {}) => axios.get('/api/charities', { params }),
+        getById: (id) => axios.get(`/api/charities/${id}`),
+        getImpact: (id) => axios.get(`/api/charities/${id}/impact`)
     },
     
     // Donation endpoints
     donations: {
-        create: (data) => axios.post('/donations', data),
-        getMy: () => axios.get('/donations/me'),
-        getReceipt: (id) => axios.get(`/receipts/${id}`)
+        create: (data) => axios.post('/api/donations', data),
+        getMy: () => axios.get('/api/donations/me'),
+        getReceipt: (id) => axios.get(`/api/receipts/${id}`)
     }
 };
 
