@@ -29,8 +29,12 @@ module.exports = (sequelize) => {
       allowNull: true
     },
     goalAmount: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true
+      type: DataTypes.DECIMAL(15, 2), // Increased from (12,2) to (15,2)
+      allowNull: true,
+      validate: {
+        min: 0,
+        max: 999999999999.99 // 999 billion max
+      }
     },
     status: {
       type: DataTypes.ENUM('pending', 'approved', 'rejected'),

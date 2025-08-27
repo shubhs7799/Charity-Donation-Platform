@@ -5,6 +5,7 @@ const path = require('path');
 const { sequelize } = require('./models');
 const { bootstrapAdmin } = require('./utils/bootstrap');
 const { requireAuth } = require('./middleware/auth');
+const errorHandler = require('./middleware/errorHandler');
 require('dotenv').config();
 
 const app = express();
@@ -46,6 +47,9 @@ app.get('/api/config/cashfree', (req, res) => {
 app.get('/', (req, res) => {
   res.redirect('/pages/login.html');
 });
+
+// Error handling middleware (must be last)
+app.use(errorHandler);
 
 // Test DB connection and start server
 async function startServer() {

@@ -286,7 +286,23 @@ document.addEventListener('DOMContentLoaded', function() {
                 userData.orgName = formData.get('orgName');
                 userData.mission = formData.get('mission');
                 userData.location = formData.get('location');
-                userData.goalAmount = formData.get('goalAmount');
+                
+                // Validate and process goalAmount
+                const goalAmountValue = formData.get('goalAmount');
+                if (goalAmountValue && goalAmountValue.trim() !== '') {
+                    const goalAmount = parseFloat(goalAmountValue);
+                    if (isNaN(goalAmount) || goalAmount < 0) {
+                        showAlert('Goal amount must be a positive number');
+                        return;
+                    }
+                    if (goalAmount > 999999999999.99) {
+                        showAlert('Goal amount cannot exceed $999,999,999,999.99');
+                        return;
+                    }
+                    userData.goalAmount = goalAmount;
+                } else {
+                    userData.goalAmount = null;
+                }
             }
             
             try {

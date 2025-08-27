@@ -13,7 +13,7 @@ const generateToken = (user) => {
 
 const signup = async (req, res) => {
   try {
-    const { name, email, password, role, orgName, mission, location, goalAmount } = req.body;
+    const { name, email, password, role, phone, address, orgName, mission, location, goalAmount } = req.body;
 
     // Validate required fields
     if (!name || !email || !password || !role) {
@@ -50,13 +50,26 @@ const signup = async (req, res) => {
       name,
       email: email.toLowerCase(),
       passwordHash,
-      role
+      role,
+      phone: phone || null,
+      address: address || null
     });
 
     // Create charity profile if role is charity
     if (role === 'charity') {
       if (!orgName) {
         return res.status(400).json({ error: 'Organization name is required for charity accounts' });
+      }
+
+      // Validate goalAmount if provided
+      if (goalAmount !== null && goalAmount !== undefined) {
+        const numericGoalAmount = parseFloat(goalAmount);
+        if (isNaN(numericGoalAmount) || numericGoalAmount < 0) {
+          return res.status(400).json({ error: 'Goal amount must be a positive number' });
+        }
+        if (numericGoalAmount > 999999999999.99) {
+          return res.status(400).json({ error: 'Goal amount cannot exceed $999,999,999,999.99' });
+        }
       }
 
       await CharityProfile.create({
