@@ -82,7 +82,7 @@ const updateImpactReport = async (req, res) => {
 // Get all approved charities with enhanced search and pagination
 const getApprovedCharities = async (req, res) => {
   try {
-    console.log('📋 Getting approved charities...');
+    console.log(' Getting approved charities...');
     
     const { 
       location, 
@@ -106,7 +106,7 @@ const getApprovedCharities = async (req, res) => {
       whereClause.category = category;
     }
 
-    console.log('🔍 Where clause:', whereClause);
+    console.log('Where clause:', whereClause);
 
     // Get basic charities first
     const charities = await CharityProfile.findAll({
@@ -121,7 +121,7 @@ const getApprovedCharities = async (req, res) => {
       offset: (parseInt(page) - 1) * parseInt(limit)
     });
 
-    console.log(`✅ Found ${charities.length} charities`);
+    console.log(`Found ${charities.length} charities`);
 
     // For each charity, get donation totals
     const charitiesWithTotals = await Promise.all(
@@ -153,7 +153,7 @@ const getApprovedCharities = async (req, res) => {
       })
     );
 
-    // Filter by goal reached if specified
+    // // Filter by goal reached if specified
     let filteredCharities = charitiesWithTotals;
     if (goalReached !== undefined) {
       const goalReachedBool = goalReached === 'true';

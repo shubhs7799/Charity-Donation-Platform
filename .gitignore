@@ -1,2 +1,6 @@
 node_modules/
 .env
+aws-setup.sh
+deploy-aws.sh
+fix-donation.sh
+test-donation.js

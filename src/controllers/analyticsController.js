@@ -210,97 +210,9 @@ const getCharityAnalytics = async (req, res) => {
   }
 };
 
-// Donor Analytics
-const getDonorAnalytics = async (req, res) => {
-  try {
-    const userId = req.user.id;
-
-    // Get user's donations
-    const donations = await Donation.findAll({
-      where: { 
-        donorId: userId,  // Using correct column name
-        status: 'completed'
-      },
-      include: [{
-        model: CharityProfile,
-        as: 'charity',
-        attributes: ['orgName']
-      }]
-    });
-
-    const totalDonations = donations.length;
-    const totalAmount = donations.reduce((sum, donation) => sum + parseFloat(donation.amount), 0);
-    
-    // Get unique charities
-    const uniqueCharityIds = [...new Set(donations.map(d => d.charityId))];
-    const uniqueCharities = uniqueCharityIds.length;
-
-    // Get top charities donated to
-    const charityTotals = {};
-    donations.forEach(donation => {
-      const charityId = donation.charityId;
-      const charityName = donation.charity.orgName;
-      
-      if (!charityTotals[charityId]) {
-        charityTotals[charityId] = {
-          charityName,
-          donationCount: 0,
-          totalAmount: 0
-        };
-      }
-      charityTotals[charityId].donationCount++;
-      charityTotals[charityId].totalAmount += parseFloat(donation.amount);
-    });
-
-    const topCharities = Object.values(charityTotals)
-      .map(charity => ({
-        ...charity,
-        totalAmount: charity.totalAmount.toFixed(2)
-      }))
-      .sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount))
-      .slice(0, 5);
-
-    // Get donations by month (last 6 months)
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-    const recentDonations = donations.filter(d => new Date(d.createdAt) >= sixMonthsAgo);
-    
-    // Group by month
-    const donationsByMonth = {};
-    recentDonations.forEach(donation => {
-      const month = new Date(donation.createdAt).toISOString().substring(0, 7); // YYYY-MM
-      if (!donationsByMonth[month]) {
-        donationsByMonth[month] = { count: 0, total: 0 };
-      }
-      donationsByMonth[month].count++;
-      donationsByMonth[month].total += parseFloat(donation.amount);
-    });
-
-    const donationsOverTime = Object.keys(donationsByMonth).map(month => ({
-      month,
-      count: donationsByMonth[month].count,
-      total: donationsByMonth[month].total.toFixed(2)
-    })).sort((a, b) => a.month.localeCompare(b.month));
-
-    res.json({
-      overview: {
-        totalDonations,
-        totalAmount: totalAmount.toFixed(2),
-        uniqueCharities
-      },
-      topCharities,
-      donationsOverTime
-    });
-  } catch (error) {
-    console.error('Donor analytics error:', error);
-    res.status(500).json({ error: 'Failed to fetch donor analytics' });
-  }
-};
 
 module.exports = {
   getAdminAnalytics,
   getDonationsByCharity,
-  getCharityAnalytics,
-  getDonorAnalytics
+  getCharityAnalytics
 };

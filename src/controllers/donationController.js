@@ -6,7 +6,7 @@ const { sequelize } = db;
 // Create payment order (Step 1 of donation process)
 const createPaymentOrder = async (req, res) => {
     const transaction = await sequelize.transaction();
-    
+
     try {
         const { charityId, amount } = req.body;
         const userId = req.user.id;
@@ -374,6 +374,8 @@ const getDonationSummary = async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch donation summary' });
     }
 };
+
+
 
 module.exports = { 
     createPaymentOrder,
